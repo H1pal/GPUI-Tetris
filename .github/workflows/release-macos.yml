@@ -1,0 +1,151 @@
+name: release-macos
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-macos-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  release:
+    name: macOS app
+    runs-on: macos-latest
+    timeout-minutes: 45
+    env:
+      # Optional Developer ID signing / notarization. When these are empty the
+      # workflow still produces an ad-hoc signed, downloadable app.
+      APPLE_CERTIFICATE_BASE64: ${{ secrets.APPLE_CERTIFICATE_BASE64 }}
+      APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+      APPLE_ID: ${{ secrets.APPLE_ID }}
+      APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Test client
+        run: cargo test -p gpui-test
+
+      - name: Determine version
+        id: version
+        run: |
+          CARGO_VERSION="$(awk -F'"' '/^version = / { print $2; exit }' Cargo.toml)"
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+            if [[ "$VERSION" != "$CARGO_VERSION" ]]; then
+              echo "error: tag v$VERSION does not match Cargo.toml version $CARGO_VERSION" >&2
+              exit 1
+            fi
+          else
+            VERSION="$CARGO_VERSION"
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Building version $VERSION"
+
+      - name: Check signing configuration
+        id: signing
+        run: |
+          values=(
+            "$APPLE_CERTIFICATE_BASE64"
+            "$APPLE_CERTIFICATE_PASSWORD"
+            "$APPLE_ID"
+            "$APPLE_APP_SPECIFIC_PASSWORD"
+            "$APPLE_TEAM_ID"
+          )
+          present=0
+          for value in "${values[@]}"; do
+            if [[ -n "$value" ]]; then
+              present=$((present + 1))
+            fi
+          done
+          if [[ "$present" -eq 0 ]]; then
+            echo "mode=adhoc" >> "$GITHUB_OUTPUT"
+            echo "No Apple signing secrets; building an ad-hoc signed app"
+          elif [[ "$present" -eq "${#values[@]}" ]]; then
+            echo "mode=developer-id" >> "$GITHUB_OUTPUT"
+            echo "Developer ID signing and notarization enabled"
+          else
+            echo "error: set all Apple signing secrets or none of them" >&2
+            exit 1
+          fi
+
+      - name: Import Developer ID certificate
+        if: steps.signing.outputs.mode == 'developer-id'
+        env:
+          CERTIFICATE_BASE64: ${{ secrets.APPLE_CERTIFICATE_BASE64 }}
+          CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+        run: |
+          KEYCHAIN="$RUNNER_TEMP/build.keychain-db"
+          KEYCHAIN_PASSWORD="$(uuidgen)"
+          echo -n "$CERTIFICATE_BASE64" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security import "$RUNNER_TEMP/cert.p12" -k "$KEYCHAIN" \
+            -P "$CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: \
+            -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security list-keychains -d user -s "$KEYCHAIN" \
+            $(security list-keychains -d user | tr -d '"')
+          IDENTITY="$(security find-identity -v -p codesigning "$KEYCHAIN" \
+            | sed -n 's/.*"\(Developer ID Application:.*\)"/\1/p' | head -1)"
+          if [[ -z "$IDENTITY" ]]; then
+            echo "No Developer ID Application identity found in the imported certificate" >&2
+            exit 1
+          fi
+          echo "SIGN_IDENTITY=$IDENTITY" >> "$GITHUB_ENV"
+
+      - name: Build universal app bundle
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          BUILD_NUMBER: ${{ github.run_number }}
+          UNIVERSAL: "1"
+        run: ./scripts/bundle-macos.sh
+
+      - name: Notarize app
+        if: steps.signing.outputs.mode == 'developer-id'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          NOTARIZE_ZIP="$RUNNER_TEMP/Tetris-notarize.zip"
+          ditto -c -k --keepParent dist/Tetris.app "$NOTARIZE_ZIP"
+          xcrun notarytool submit "$NOTARIZE_ZIP" \
+            --apple-id "$APPLE_ID" \
+            --password "$APPLE_APP_SPECIFIC_PASSWORD" \
+            --team-id "$APPLE_TEAM_ID" \
+            --wait
+          xcrun stapler staple dist/Tetris.app
+          spctl -a -vv dist/Tetris.app
+          rm -f "dist/Tetris-$VERSION.zip"
+          ditto -c -k --sequesterRsrc --keepParent dist/Tetris.app \
+            "dist/Tetris-$VERSION.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Tetris-macos-${{ steps.version.outputs.version }}-${{ github.run_number }}
+          path: dist/Tetris-*.zip
+          if-no-files-found: error
+
+      - name: Create GitHub release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "dist/Tetris-$VERSION.zip" \
+            --title "GPUI Tetris $GITHUB_REF_NAME" \
+            --generate-notes
