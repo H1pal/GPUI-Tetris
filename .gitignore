@@ -1,0 +1,14 @@
+# Rust build output
+/target
+/server/target
+
+# Local SQLite database (including WAL sidecars)
+*.db
+*.db-shm
+*.db-wal
+
+# Local secrets (e.g. docker compose env)
+.env
+
+# macOS
+.DS_Store
