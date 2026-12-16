@@ -1,0 +1,232 @@
+use serde::{Deserialize, Serialize};
+
+use crate::game::{GameConfig, NEXT_PREVIEW_COUNT};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BindingAction {
+    MoveLeft,
+    MoveRight,
+    RotateCcw,
+    RotateCw,
+    SoftDrop,
+    HardDrop,
+    Hold,
+}
+
+impl BindingAction {
+    pub const ALL: [BindingAction; 7] = [
+        BindingAction::MoveLeft,
+        BindingAction::MoveRight,
+        BindingAction::RotateCcw,
+        BindingAction::RotateCw,
+        BindingAction::SoftDrop,
+        BindingAction::HardDrop,
+        BindingAction::Hold,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            BindingAction::MoveLeft => "Move left",
+            BindingAction::MoveRight => "Move right",
+            BindingAction::RotateCcw => "Rotate CCW",
+            BindingAction::RotateCw => "Rotate CW",
+            BindingAction::SoftDrop => "Soft drop",
+            BindingAction::HardDrop => "Hard drop",
+            BindingAction::Hold => "Hold",
+        }
+    }
+
+    pub fn key(self, bindings: &KeyBindings) -> &str {
+        match self {
+            BindingAction::MoveLeft => &bindings.move_left,
+            BindingAction::MoveRight => &bindings.move_right,
+            BindingAction::RotateCcw => &bindings.rotate_ccw,
+            BindingAction::RotateCw => &bindings.rotate_cw,
+            BindingAction::SoftDrop => &bindings.soft_drop,
+            BindingAction::HardDrop => &bindings.hard_drop,
+            BindingAction::Hold => &bindings.hold,
+        }
+    }
+
+    pub fn set_key(self, bindings: &mut KeyBindings, key: String) {
+        match self {
+            BindingAction::MoveLeft => bindings.move_left = key,
+            BindingAction::MoveRight => bindings.move_right = key,
+            BindingAction::RotateCcw => bindings.rotate_ccw = key,
+            BindingAction::RotateCw => bindings.rotate_cw = key,
+            BindingAction::SoftDrop => bindings.soft_drop = key,
+            BindingAction::HardDrop => bindings.hard_drop = key,
+            BindingAction::Hold => bindings.hold = key,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct KeyBindings {
+    pub move_left: String,
+    pub move_right: String,
+    pub rotate_ccw: String,
+    pub rotate_cw: String,
+    pub soft_drop: String,
+    pub hard_drop: String,
+    pub hold: String,
+}
+
+impl Default for KeyBindings {
+    fn default() -> Self {
+        Self {
+            move_left: "left".to_string(),
+            move_right: "right".to_string(),
+            rotate_ccw: "a".to_string(),
+            rotate_cw: "d".to_string(),
+            soft_drop: "w".to_string(),
+            hard_drop: "s".to_string(),
+            hold: "space".to_string(),
+        }
+    }
+}
+
+impl KeyBindings {
+    pub fn sanitize(&mut self) {
+        for action in BindingAction::ALL {
+            let key = action.key(self).trim().to_ascii_lowercase();
+            let key = if key.is_empty() {
+                default_key(action)
+            } else {
+                key
+            };
+            action.set_key(self, key);
+        }
+    }
+
+    pub fn action_for(&self, key: &str) -> Option<BindingAction> {
+        let key = key.to_ascii_lowercase();
+        BindingAction::ALL
+            .into_iter()
+            .find(|action| action.key(self).eq_ignore_ascii_case(&key))
+    }
+
+    pub fn rebind(&mut self, action: BindingAction, new_key: String) {
+        let new_key = new_key.trim().to_ascii_lowercase();
+        if new_key.is_empty() {
+            return;
+        }
+        let old_key = action.key(self).to_string();
+        if old_key == new_key {
+            return;
+        }
+        if let Some(other) = self.action_for(&new_key)
+            && other != action
+        {
+            other.set_key(self, old_key);
+        }
+        action.set_key(self, new_key);
+    }
+}
+
+fn default_key(action: BindingAction) -> String {
+    match action {
+        BindingAction::MoveLeft => "left",
+        BindingAction::MoveRight => "right",
+        BindingAction::RotateCcw => "a",
+        BindingAction::RotateCw => "d",
+        BindingAction::SoftDrop => "w",
+        BindingAction::HardDrop => "s",
+        BindingAction::Hold => "space",
+    }
+    .to_string()
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Theme {
+    Dark,
+    HighContrast,
+}
+
+impl Theme {
+    pub fn label(self) -> &'static str {
+        match self {
+            Theme::Dark => "Dark",
+            Theme::HighContrast => "High Contrast",
+        }
+    }
+
+    pub fn toggled(self) -> Self {
+        match self {
+            Theme::Dark => Theme::HighContrast,
+            Theme::HighContrast => Theme::Dark,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct Settings {
+    pub bindings: KeyBindings,
+    pub show_ghost: bool,
+    pub next_preview_count: usize,
+    pub starting_level: u32,
+    pub nickname: String,
+    pub replay_autosave: bool,
+    pub theme: Theme,
+    pub server_url: String,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            bindings: KeyBindings::default(),
+            show_ghost: true,
+            next_preview_count: NEXT_PREVIEW_COUNT,
+            starting_level: 1,
+            nickname: "Player".to_string(),
+            replay_autosave: true,
+            theme: Theme::Dark,
+            server_url: std::env::var("TETRIS_API_URL")
+                .unwrap_or_else(|_| "http://127.0.0.1:8080".to_string()),
+        }
+    }
+}
+
+impl Settings {
+    pub fn sanitize(&mut self) {
+        self.bindings.sanitize();
+        if ![1, 3, 5].contains(&self.next_preview_count) {
+            self.next_preview_count = NEXT_PREVIEW_COUNT;
+        }
+        self.starting_level = self.starting_level.clamp(1, 10);
+        self.nickname = self.nickname.trim().chars().take(20).collect();
+        if self.nickname.is_empty() {
+            self.nickname = "Player".to_string();
+        }
+        self.server_url = self.server_url.trim().trim_end_matches('/').to_string();
+        if self.server_url.is_empty() {
+            self.server_url = "http://127.0.0.1:8080".to_string();
+        }
+    }
+
+    pub fn game_config(&self) -> GameConfig {
+        GameConfig {
+            preview_count: self.next_preview_count,
+            starting_level: self.starting_level,
+        }
+    }
+
+    pub fn cycle_preview_count(&mut self) {
+        self.next_preview_count = match self.next_preview_count {
+            1 => 3,
+            3 => 5,
+            _ => 1,
+        };
+    }
+
+    pub fn cycle_starting_level(&mut self) {
+        self.starting_level = if self.starting_level >= 10 {
+            1
+        } else {
+            self.starting_level + 1
+        };
+    }
+}
