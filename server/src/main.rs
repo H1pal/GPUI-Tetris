@@ -68,19 +68,27 @@ fn client_ip(headers: &HeaderMap, addr: SocketAddr, trust_proxy: bool) -> String
     if trust_proxy {
         // Fly.io's proxy overwrites Fly-Client-IP on every request, so a client cannot spoof it.
         // X-Forwarded-For is appended to (not replaced), so it is only a fallback for other proxies.
-        if let Some(value) = headers.get("fly-client-ip").and_then(|value| value.to_str().ok()) {
+        if let Some(value) = headers
+            .get("fly-client-ip")
+            .and_then(|value| value.to_str().ok())
+        {
             let value = value.trim();
             if !value.is_empty() {
                 return value.to_string();
             }
         }
-        if let Some(value) = headers.get("x-real-ip").and_then(|value| value.to_str().ok()) {
+        if let Some(value) = headers
+            .get("x-real-ip")
+            .and_then(|value| value.to_str().ok())
+        {
             let value = value.trim();
             if !value.is_empty() {
                 return value.to_string();
             }
         }
-        if let Some(value) = headers.get("x-forwarded-for").and_then(|value| value.to_str().ok())
+        if let Some(value) = headers
+            .get("x-forwarded-for")
+            .and_then(|value| value.to_str().ok())
             && let Some(first) = value.split(',').next()
         {
             let first = first.trim();
@@ -92,7 +100,10 @@ fn client_ip(headers: &HeaderMap, addr: SocketAddr, trust_proxy: bool) -> String
     addr.ip().to_string()
 }
 
-fn error_response(status: StatusCode, message: impl Into<String>) -> (StatusCode, Json<ErrorResponse>) {
+fn error_response(
+    status: StatusCode,
+    message: impl Into<String>,
+) -> (StatusCode, Json<ErrorResponse>) {
     (
         status,
         Json(ErrorResponse {
@@ -175,8 +186,8 @@ async fn main() {
         .parse()
         .expect("TETRIS_BIND must be a valid socket address, e.g. 0.0.0.0:8080");
     let db_path = env::var("TETRIS_DB").unwrap_or_else(|_| "tetris.db".to_string());
-    let ip_salt = env::var("TETRIS_IP_SALT")
-        .unwrap_or_else(|_| "change-this-salt-in-production".to_string());
+    let ip_salt =
+        env::var("TETRIS_IP_SALT").unwrap_or_else(|_| "change-this-salt-in-production".to_string());
     let trust_proxy = env::var("TETRIS_TRUST_PROXY")
         .map(|value| value == "1" || value.eq_ignore_ascii_case("true"))
         .unwrap_or(false);

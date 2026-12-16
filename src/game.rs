@@ -491,16 +491,18 @@ mod tests {
         for _ in 0..20 {
             game.move_right();
         }
-        assert!(game
-            .current
-            .cells()
-            .iter()
-            .all(|(x, _)| *x < BOARD_WIDTH as i32));
-        assert!(game
-            .current
-            .cells()
-            .iter()
-            .any(|(x, _)| *x == BOARD_WIDTH as i32 - 1));
+        assert!(
+            game.current
+                .cells()
+                .iter()
+                .all(|(x, _)| *x < BOARD_WIDTH as i32)
+        );
+        assert!(
+            game.current
+                .cells()
+                .iter()
+                .any(|(x, _)| *x == BOARD_WIDTH as i32 - 1)
+        );
     }
 
     #[test]
@@ -597,9 +599,11 @@ mod tests {
 
         assert_eq!(game.lines, 1);
         assert!(game.score >= score_before + 100);
-        assert!(game.board[BOARD_HEIGHT - 1]
-            .iter()
-            .all(|cell| cell.is_none()));
+        assert!(
+            game.board[BOARD_HEIGHT - 1]
+                .iter()
+                .all(|cell| cell.is_none())
+        );
     }
 
     #[test]

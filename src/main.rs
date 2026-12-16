@@ -6,8 +6,8 @@ mod settings;
 mod storage;
 
 use gpui::{
-    App, Bounds, Context, Div, FocusHandle, FontWeight, KeyDownEvent, KeyUpEvent, Render,
-    Stateful, TitlebarOptions, Window, WindowBounds, WindowOptions, div, prelude::*, px, rgb, size,
+    App, Bounds, Context, Div, FocusHandle, FontWeight, KeyDownEvent, KeyUpEvent, Render, Stateful,
+    TitlebarOptions, Window, WindowBounds, WindowOptions, div, prelude::*, px, rgb, size,
 };
 use gpui_platform::application;
 use std::time::{Duration, Instant};
@@ -303,8 +303,7 @@ impl TetrisView {
                             && view.screen == Screen::GameOver
                             && view.last_run.as_ref().is_some_and(|r| r.id == run_id)
                         {
-                            view.submit_status =
-                                Some(format!("Offline - saved locally ({error})"));
+                            view.submit_status = Some(format!("Offline - saved locally ({error})"));
                         }
                     }
                 }
@@ -386,8 +385,7 @@ impl TetrisView {
             return;
         };
         if !run.has_replay() {
-            self.status_message =
-                Some("This record was saved without replay data.".to_string());
+            self.status_message = Some("This record was saved without replay data.".to_string());
             cx.notify();
             return;
         }
@@ -764,12 +762,7 @@ impl TetrisView {
                         "Hard drop",
                         &p,
                     ))
-                    .child(control_row(
-                        &display_key(&bindings.hold),
-                        "",
-                        "Hold",
-                        &p,
-                    ))
+                    .child(control_row(&display_key(&bindings.hold), "", "Hold", &p))
                     .child(control_row(
                         &format!(
                             "{} / {}",
@@ -786,11 +779,8 @@ impl TetrisView {
         let mut right = panel_card(&p).child(label("NEXT", &p));
         let preview_count = session.config.preview_count.max(1);
         for index in 0..preview_count {
-            let preview = render_piece_preview(
-                session.game.next.get(index).copied(),
-                MINI_CELL_SIZE,
-                &p,
-            );
+            let preview =
+                render_piece_preview(session.game.next.get(index).copied(), MINI_CELL_SIZE, &p);
             right = right.child(div().flex().justify_center().child(preview));
         }
         right = right
@@ -860,47 +850,36 @@ impl TetrisView {
                     .text_color(rgb(p.accent))
                     .child("TETRIS"),
             )
-            .child(
-                div()
-                    .text_sm()
-                    .text_color(rgb(p.muted))
-                    .child(format!(
-                        "{}  ·  Local Best {:06}",
-                        self.settings.nickname, self.best_score
-                    )),
-            )
+            .child(div().text_sm().text_color(rgb(p.muted)).child(format!(
+                "{}  ·  Local Best {:06}",
+                self.settings.nickname, self.best_score
+            )))
             .child(div().h(px(10.0)))
             .child(
-                wide_button("menu-play", "Play", true, &p).on_click(cx.listener(
-                    |this, _, _, cx| this.start_game(cx),
-                )),
+                wide_button("menu-play", "Play", true, &p)
+                    .on_click(cx.listener(|this, _, _, cx| this.start_game(cx))),
             )
             .child(
-                wide_button("menu-leaderboard", "Online Leaderboard", false, &p).on_click(
-                    cx.listener(|this, _, _, cx| this.open_leaderboard(cx)),
-                ),
+                wide_button("menu-leaderboard", "Online Leaderboard", false, &p)
+                    .on_click(cx.listener(|this, _, _, cx| this.open_leaderboard(cx))),
             )
             .child(
-                wide_button("menu-history", "Game Records", false, &p).on_click(
-                    cx.listener(|this, _, _, cx| this.open_history(cx)),
-                ),
+                wide_button("menu-history", "Game Records", false, &p)
+                    .on_click(cx.listener(|this, _, _, cx| this.open_history(cx))),
             )
             .child(
-                wide_button("menu-settings", "Settings", false, &p).on_click(
-                    cx.listener(|this, _, _, cx| this.open_settings(cx)),
-                ),
+                wide_button("menu-settings", "Settings", false, &p)
+                    .on_click(cx.listener(|this, _, _, cx| this.open_settings(cx))),
             )
             .child(
-                wide_button("menu-quit", "Quit", false, &p).on_click(
-                    cx.listener(|_, _, _, cx| cx.quit()),
-                ),
+                wide_button("menu-quit", "Quit", false, &p)
+                    .on_click(cx.listener(|_, _, _, cx| cx.quit())),
             )
             .child(div().h(px(8.0)))
             .child(
-                div()
-                    .text_sm()
-                    .text_color(rgb(p.muted))
-                    .child("Enter: start game  ·  Server: ".to_string() + &self.settings.server_url),
+                div().text_sm().text_color(rgb(p.muted)).child(
+                    "Enter: start game  ·  Server: ".to_string() + &self.settings.server_url,
+                ),
             )
     }
 
@@ -945,16 +924,15 @@ impl TetrisView {
                     .child(stat_row("TIME", format_duration(run.duration_ms), &p))
                     .child(stat_row("BEST", format!("{:06}", self.best_score), &p)),
             )
-            .child(
-                div()
-                    .text_sm()
-                    .text_color(rgb(p.muted))
-                    .child(format!(
-                        "Nickname: {}  ·  Replay: {}",
-                        run.nickname,
-                        if run.has_replay() { "saved" } else { "not saved" }
-                    )),
-            );
+            .child(div().text_sm().text_color(rgb(p.muted)).child(format!(
+                "Nickname: {}  ·  Replay: {}",
+                run.nickname,
+                if run.has_replay() {
+                    "saved"
+                } else {
+                    "not saved"
+                }
+            )));
         if let Some(status) = &self.submit_status {
             card = card.child(
                 div()
@@ -982,14 +960,12 @@ impl TetrisView {
                 .on_click(cx.listener(|this, _, _, cx| this.retry_upload(cx))),
             )
             .child(
-                wide_button("over-leaderboard", "Online Leaderboard", false, &p).on_click(
-                    cx.listener(|this, _, _, cx| this.open_leaderboard(cx)),
-                ),
+                wide_button("over-leaderboard", "Online Leaderboard", false, &p)
+                    .on_click(cx.listener(|this, _, _, cx| this.open_leaderboard(cx))),
             )
             .child(
-                wide_button("over-history", "Game Records", false, &p).on_click(
-                    cx.listener(|this, _, _, cx| this.open_history(cx)),
-                ),
+                wide_button("over-history", "Game Records", false, &p)
+                    .on_click(cx.listener(|this, _, _, cx| this.open_history(cx))),
             )
             .child(
                 wide_button("over-menu", "Main Menu", false, &p)
@@ -1047,20 +1023,24 @@ impl TetrisView {
                     .flex()
                     .flex_row()
                     .gap(px(12.0))
-                    .child(self.render_rank_card(
-                        "MY PLAYER RANK",
-                        self.leaderboard
-                            .as_ref()
-                            .and_then(|board| board.player_rank.as_ref()),
-                        &p,
-                    ))
-                    .child(self.render_rank_card(
-                        "MY IP RANK",
-                        self.leaderboard
-                            .as_ref()
-                            .and_then(|board| board.ip_rank.as_ref()),
-                        &p,
-                    )),
+                    .child(
+                        self.render_rank_card(
+                            "MY PLAYER RANK",
+                            self.leaderboard
+                                .as_ref()
+                                .and_then(|board| board.player_rank.as_ref()),
+                            &p,
+                        ),
+                    )
+                    .child(
+                        self.render_rank_card(
+                            "MY IP RANK",
+                            self.leaderboard
+                                .as_ref()
+                                .and_then(|board| board.ip_rank.as_ref()),
+                            &p,
+                        ),
+                    ),
             );
 
         if self.leaderboard_loading {
@@ -1136,7 +1116,11 @@ impl TetrisView {
                         .child(div().w(px(100.0)).child(format!("{:06}", entry.best_score)))
                         .child(div().w(px(70.0)).child(entry.lines.to_string()))
                         .child(div().w(px(60.0)).child(entry.level.to_string()))
-                        .child(div().w(px(120.0)).child(format_timestamp(entry.achieved_at_ms))),
+                        .child(
+                            div()
+                                .w(px(120.0))
+                                .child(format_timestamp(entry.achieved_at_ms)),
+                        ),
                 );
             }
             table = table.child(list);
@@ -1228,8 +1212,16 @@ impl TetrisView {
             );
         }
         for (index, run) in self.records.iter().enumerate().rev() {
-            let replay_label = if run.has_replay() { "Replay" } else { "No replay" };
-            let submit_label = if run.submitted { "Uploaded" } else { "Local only" };
+            let replay_label = if run.has_replay() {
+                "Replay"
+            } else {
+                "No replay"
+            };
+            let submit_label = if run.submitted {
+                "Uploaded"
+            } else {
+                "Local only"
+            };
             list = list.child(
                 button(format!("history-{index}"), "", &p)
                     .w_full()
@@ -1248,24 +1240,16 @@ impl TetrisView {
                                     .flex()
                                     .flex_col()
                                     .gap(px(2.0))
-                                    .child(
-                                        div()
-                                            .font_weight(FontWeight::BOLD)
-                                            .child(format!(
-                                                "{:06}  ·  {} lines  ·  Lv {}",
-                                                run.score, run.lines, run.level
-                                            )),
-                                    )
-                                    .child(
-                                        div()
-                                            .text_color(rgb(p.muted))
-                                            .child(format!(
-                                                "{}  ·  {}  ·  {}",
-                                                format_timestamp(run.ended_at_ms),
-                                                format_duration(run.duration_ms),
-                                                replay_label
-                                            )),
-                                    ),
+                                    .child(div().font_weight(FontWeight::BOLD).child(format!(
+                                        "{:06}  ·  {} lines  ·  Lv {}",
+                                        run.score, run.lines, run.level
+                                    )))
+                                    .child(div().text_color(rgb(p.muted)).child(format!(
+                                        "{}  ·  {}  ·  {}",
+                                        format_timestamp(run.ended_at_ms),
+                                        format_duration(run.duration_ms),
+                                        replay_label
+                                    ))),
                             )
                             .child(
                                 div()
@@ -1283,14 +1267,12 @@ impl TetrisView {
                 .flex_row()
                 .gap(px(12.0))
                 .child(
-                    button("history-back", "Back (Esc)", &p).on_click(
-                        cx.listener(|this, _, _, cx| this.return_to_menu(cx)),
-                    ),
+                    button("history-back", "Back (Esc)", &p)
+                        .on_click(cx.listener(|this, _, _, cx| this.return_to_menu(cx))),
                 )
                 .child(
-                    button("history-leaderboard", "Online Leaderboard", &p).on_click(
-                        cx.listener(|this, _, _, cx| this.open_leaderboard(cx)),
-                    ),
+                    button("history-leaderboard", "Online Leaderboard", &p)
+                        .on_click(cx.listener(|this, _, _, cx| this.open_leaderboard(cx))),
                 ),
         );
         div().flex().justify_center().child(content.p(px(18.0)))
@@ -1324,17 +1306,12 @@ impl TetrisView {
                     .child(stat_row("LINES", replay.game.lines.to_string(), &p))
                     .child(stat_row("LEVEL", replay.game.level.to_string(), &p))
                     .child(stat_row("STATUS", status.to_string(), &p))
-                    .child(
-                        div()
-                            .text_sm()
-                            .text_color(rgb(p.muted))
-                            .child(format!(
-                                "Tick {} / {}  ·  {}x",
-                                replay.tick.min(replay.total_ticks),
-                                replay.total_ticks,
-                                replay.speed
-                            )),
-                    ),
+                    .child(div().text_sm().text_color(rgb(p.muted)).child(format!(
+                        "Tick {} / {}  ·  {}x",
+                        replay.tick.min(replay.total_ticks),
+                        replay.total_ticks,
+                        replay.speed
+                    ))),
             )
             .child(
                 panel_card(&p)
@@ -1374,7 +1351,11 @@ impl TetrisView {
             .child(
                 button(
                     "replay-toggle",
-                    if replay.playing { "Pause (Space)" } else { "Play (Space)" },
+                    if replay.playing {
+                        "Pause (Space)"
+                    } else {
+                        "Play (Space)"
+                    },
                     &p,
                 )
                 .on_click(cx.listener(|this, _, _, cx| {
@@ -1385,14 +1366,14 @@ impl TetrisView {
                 })),
             )
             .child(
-                button("replay-restart", "Restart (R)", &p).on_click(
-                    cx.listener(|this, _, _, cx| {
+                button("replay-restart", "Restart (R)", &p).on_click(cx.listener(
+                    |this, _, _, cx| {
                         if let Some(replay) = this.replay.as_mut() {
                             replay.restart();
                         }
                         cx.notify();
-                    }),
-                ),
+                    },
+                )),
             )
             .child(
                 button("replay-speed", format!("Speed {}x (Tab)", replay.speed), &p).on_click(
@@ -1405,14 +1386,12 @@ impl TetrisView {
                 ),
             )
             .child(
-                button("replay-back", "Back (Esc)", &p).on_click(cx.listener(
-                    |this, _, _, cx| {
-                        this.replay = None;
-                        this.replay_run = None;
-                        this.screen = Screen::History;
-                        cx.notify();
-                    },
-                )),
+                button("replay-back", "Back (Esc)", &p).on_click(cx.listener(|this, _, _, cx| {
+                    this.replay = None;
+                    this.replay_run = None;
+                    this.screen = Screen::History;
+                    cx.notify();
+                })),
             );
 
         div()
@@ -1480,11 +1459,12 @@ impl TetrisView {
             format!("{} (click to edit)", self.settings.nickname)
         };
         rows = rows.child(
-            row_button("set-nickname", "Nickname", nickname_value, &p)
-                .on_click(cx.listener(|this, _, _, cx| {
+            row_button("set-nickname", "Nickname", nickname_value, &p).on_click(cx.listener(
+                |this, _, _, cx| {
                     this.editing_field = Some(TextField::Nickname);
                     cx.notify();
-                })),
+                },
+            )),
         );
 
         let server_value = if self.editing_field == Some(TextField::ServerUrl) {
@@ -1505,7 +1485,12 @@ impl TetrisView {
             row_button(
                 "set-ghost",
                 "Ghost piece",
-                if self.settings.show_ghost { "On" } else { "Off" }.to_string(),
+                if self.settings.show_ghost {
+                    "On"
+                } else {
+                    "Off"
+                }
+                .to_string(),
                 &p,
             )
             .on_click(cx.listener(|this, _, _, cx| {
@@ -1547,7 +1532,12 @@ impl TetrisView {
             row_button(
                 "set-autosave",
                 "Replay autosave",
-                if self.settings.replay_autosave { "On" } else { "Off" }.to_string(),
+                if self.settings.replay_autosave {
+                    "On"
+                } else {
+                    "Off"
+                }
+                .to_string(),
                 &p,
             )
             .on_click(cx.listener(|this, _, _, cx| {
@@ -1606,16 +1596,14 @@ impl TetrisView {
                             this.save_settings();
                             this.editing_field = None;
                             this.rebinding = None;
-                            this.status_message =
-                                Some("Settings reset to defaults.".to_string());
+                            this.status_message = Some("Settings reset to defaults.".to_string());
                             cx.notify();
                         },
                     )),
                 )
                 .child(
-                    button("set-back", "Back (Esc)", &p).on_click(
-                        cx.listener(|this, _, _, cx| this.close_settings(cx)),
-                    ),
+                    button("set-back", "Back (Esc)", &p)
+                        .on_click(cx.listener(|this, _, _, cx| this.close_settings(cx))),
                 ),
         );
 
@@ -1642,47 +1630,34 @@ impl TetrisView {
             .items_center()
             .gap(px(8.0))
             .child(panel_card(&p).child(rows))
-            .child(
-                div()
-                    .text_sm()
-                    .text_color(rgb(p.muted))
-                    .child(ghost_note),
-            )
+            .child(div().text_sm().text_color(rgb(p.muted)).child(ghost_note))
     }
 }
 
-fn row_button(
-    row_id: &'static str,
-    title: &str,
-    value: String,
-    p: &Palette,
-) -> Stateful<Div> {
-    button(row_id, "", p)
-        .w_full()
-        .justify_start()
-        .child(
-            div()
-                .flex()
-                .flex_row()
-                .justify_between()
-                .items_center()
-                .w_full()
-                .gap(px(16.0))
-                .child(
-                    div()
-                        .text_sm()
-                        .font_weight(FontWeight::BOLD)
-                        .text_color(rgb(p.muted))
-                        .child(title.to_string()),
-                )
-                .child(
-                    div()
-                        .text_sm()
-                        .font_weight(FontWeight::BOLD)
-                        .text_color(rgb(p.text))
-                        .child(value),
-                ),
-        )
+fn row_button(row_id: &'static str, title: &str, value: String, p: &Palette) -> Stateful<Div> {
+    button(row_id, "", p).w_full().justify_start().child(
+        div()
+            .flex()
+            .flex_row()
+            .justify_between()
+            .items_center()
+            .w_full()
+            .gap(px(16.0))
+            .child(
+                div()
+                    .text_sm()
+                    .font_weight(FontWeight::BOLD)
+                    .text_color(rgb(p.muted))
+                    .child(title.to_string()),
+            )
+            .child(
+                div()
+                    .text_sm()
+                    .font_weight(FontWeight::BOLD)
+                    .text_color(rgb(p.text))
+                    .child(value),
+            ),
+    )
 }
 
 impl Render for TetrisView {
@@ -1895,11 +1870,7 @@ fn civil_from_days(days_since_epoch: i64) -> (i64, u32, u32) {
     let mp = (5 * doy + 2) / 153;
     let day = (doy - (153 * mp + 2) / 5 + 1) as u32;
     let month = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
-    (
-        if month <= 2 { year + 1 } else { year },
-        month,
-        day,
-    )
+    (if month <= 2 { year + 1 } else { year }, month, day)
 }
 
 fn main() {
