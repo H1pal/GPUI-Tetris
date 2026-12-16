@@ -1,0 +1,39 @@
+# fly.toml app configuration file generated for gpui-test-soft-snowflake-7095 on 2026-12-16T11:46:59+09:00
+#
+# See https://docs.fly.io/reference/configuration for information about how to use this file.
+#
+
+app = "gpui-test-soft-snowflake-7095"
+primary_region = "nrt"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+[[mounts]]
+  # Must match the existing volume name, otherwise `fly deploy` attaches a new
+  # (empty) volume and the leaderboard looks reset.
+  source = "data"
+  destination = "/data"
+
+[env]
+  TETRIS_BIND = "0.0.0.0:8080"
+  TETRIS_DB = "/data/tetris.db"
+  TETRIS_TRUST_PROXY = "true"
+
+[[vm]]
+  memory = '1gb'
+  cpus = 1
+
+[[http_service.checks]]
+  interval = "15s"
+  timeout = "2s"
+  grace_period = "5s"
+  method = "GET"
+  path = "/healthz"

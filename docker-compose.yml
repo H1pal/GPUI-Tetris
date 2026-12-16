@@ -1,0 +1,16 @@
+services:
+  tetris-server:
+    build: .
+    ports:
+      - "8080:8080"
+    environment:
+      TETRIS_BIND: "0.0.0.0:8080"
+      TETRIS_DB: "/data/tetris.db"
+      TETRIS_IP_SALT: "${TETRIS_IP_SALT:?set TETRIS_IP_SALT to a long random secret}"
+      TETRIS_TRUST_PROXY: "${TETRIS_TRUST_PROXY:-false}"
+    volumes:
+      - tetris-data:/data
+    restart: unless-stopped
+
+volumes:
+  tetris-data:
