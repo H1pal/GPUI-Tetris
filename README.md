@@ -47,11 +47,140 @@ cargo run -p tetris-server
 ### 클라이언트
 
 ```bash
+cargo run
+# 로컬 서버를 사용할 때
 TETRIS_API_URL=http://127.0.0.1:8080 cargo run
 ```
 
+기본 서버 URL은 배포된 Fly.io 서버(`https://gpui-test-soft-snowflake-7095.fly.dev`)입니다.
+`TETRIS_API_URL`은 실행 환경에서만 우선하며, 앱 번들처럼 셸 환경 변수가 전달되지 않는
+경우에는 설정 화면의 **Server URL** 값을 사용합니다.
+
 설정 파일은 macOS 기준 `~/Library/Application Support/gpui-tetris/`에 저장됩니다.
 `TETRIS_DATA_DIR`로 저장 디렉터리를 변경할 수 있습니다.
+
+## macOS 앱 배포
+
+### 앱 번들 만들기
+
+```bash
+./scripts/bundle-macos.sh
+open dist/Tetris.app
+```
+
+결과물:
+
+- `dist/Tetris.app` — 실행 가능한 앱 번들
+- `dist/Tetris-<version>.zip` — GitHub Release에 올릴 배포용 압축 파일
+
+기본값은 현재 Mac의 아키텍처(Apple Silicon이면 arm64)만 빌드합니다. Intel Mac도
+지원하려면 universal 바이너리로 빌드합니다.
+
+```bash
+UNIVERSAL=1 ./scripts/bundle-macos.sh
+```
+
+주요 환경 변수:
+
+| 변수 | 기본값 | 설명 |
+| --- | --- | --- |
+| `VERSION` | `Cargo.toml`의 패키지 버전 | `CFBundleShortVersionString`과 zip 파일명 |
+| `BUILD_NUMBER` | `1` | `CFBundleVersion` (릴리스마다 증가) |
+| `SIGN_IDENTITY` | `-` (ad-hoc) | `codesign` 서명 ID |
+| `UNIVERSAL` | `0` | `1`이면 arm64 + x86_64 universal 빌드 |
+| `MIN_MACOS` | `11.0` | `LSMinimumSystemVersion` (현재 바이너리 최소 버전과 일치) |
+
+앱 아이콘은 `assets/AppIcon.icns`를 사용합니다. 아이콘을 다시 만들려면:
+
+```bash
+python3 scripts/generate-icon.py
+```
+
+`Info.plist`에는 `io.github.h1pal.tetris` 번들 ID, 게임 카테고리, 고해상도 지원,
+아이콘, 최소 macOS 버전이 포함됩니다. `CFBundleExecutable`은
+`Contents/MacOS/Tetris`와 일치해야 합니다.
+
+### 앱 실행과 종료
+
+- 마지막 창을 닫거나 `Cmd+W`를 누르면 앱이 종료됩니다.
+- `Cmd+Q` 또는 앱 메뉴의 **Quit Tetris**로 종료할 수 있습니다.
+- 게임 기록과 설정은 개발용 실행과 앱 번들이 같은
+  `~/Library/Application Support/gpui-tetris/`를 공유합니다.
+
+### 서명 방식
+
+기본 빌드는 **ad-hoc 서명**입니다. Apple Silicon은 서명이 없는 실행 파일을 거부하므로
+ad-hoc 서명이라도 반드시 필요합니다. 다만 공증(notarization)이 없으므로 다른 사람이
+다운로드한 앱은 Gatekeeper가 첫 실행을 막습니다. 이 경우 사용자에게 아래 방법을
+안내하세요.
+
+```text
+Finder에서 Tetris.app 우클릭 → 열기
+또는
+xattr -dr com.apple.quarantine /Applications/Tetris.app
+```
+
+공개 배포용으로는 Apple Developer Program의 **Developer ID Application** 인증서로
+서명하고 공증하는 것을 권장합니다.
+
+```bash
+SIGN_IDENTITY="Developer ID Application: Name (TEAMID)" ./scripts/bundle-macos.sh
+
+ditto -c -k --keepParent dist/Tetris.app /tmp/Tetris-notarize.zip
+xcrun notarytool submit /tmp/Tetris-notarize.zip \
+  --apple-id "$APPLE_ID" \
+  --password "$APPLE_APP_SPECIFIC_PASSWORD" \
+  --team-id "$APPLE_TEAM_ID" \
+  --wait
+xcrun stapler staple dist/Tetris.app
+spctl -a -vv dist/Tetris.app   # accepted 확인
+```
+
+공증 후에는 zip을 다시 만들어야 합니다. 서명 후 `Info.plist`나 번들 파일을 수정하면
+서명이 깨지므로, 수정이 필요하면 번들부터 다시 만드세요.
+
+### GitHub Release 자동화
+
+`.github/workflows/release-macos.yml`은 `v*` 태그 push 또는 수동 실행 시 다음을 수행합니다.
+
+1. 클라이언트 테스트
+2. arm64 + x86_64 universal `.app` 빌드
+3. ad-hoc 서명 또는 (시크릿이 있으면) Developer ID 서명 + 공증 + stapling
+4. `Tetris-<version>.zip`을 워크플로 아티팩트로 업로드
+5. 태그 실행이면 GitHub Release 생성 및 zip 첨부
+
+릴리스 순서:
+
+```bash
+git switch main
+git pull
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+태그 버전과 `Cargo.toml`의 패키지 버전은 일치해야 합니다. 다르면 릴리스 워크플로가
+중단됩니다. 수동 실행(`workflow_dispatch`)은 Release를 만들지 않고 아티팩트만
+업로드합니다.
+
+공증까지 자동화하려면 저장소의 **Settings → Secrets and variables → Actions**에 아래
+시크릿을 등록합니다. 모두 없으면 ad-hoc 서명으로 빌드하고, 일부만 설정하면
+설정 오류로 워크플로를 중단합니다.
+
+| 시크릿 | 내용 |
+| --- | --- |
+| `APPLE_CERTIFICATE_BASE64` | Developer ID Application `.p12`를 base64 인코딩한 값 |
+| `APPLE_CERTIFICATE_PASSWORD` | `.p12` 비밀번호 |
+| `APPLE_ID` | Apple ID |
+| `APPLE_APP_SPECIFIC_PASSWORD` | App Store Connect app-specific password |
+| `APPLE_TEAM_ID` | Apple Developer Team ID |
+
+```bash
+# .p12를 base64로 만들기 (macOS)
+base64 -i DeveloperID.p12 | pbcopy
+```
+
+서명/공증 없이 ad-hoc으로 배포할 때는 Release 노트에 우클릭 열기 또는 `xattr`
+안내를 포함하세요.
 
 ## API
 
