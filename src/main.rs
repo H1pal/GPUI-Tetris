@@ -6,8 +6,9 @@ mod settings;
 mod storage;
 
 use gpui::{
-    App, Bounds, Context, Div, FocusHandle, FontWeight, KeyDownEvent, KeyUpEvent, Render, Stateful,
-    TitlebarOptions, Window, WindowBounds, WindowOptions, div, prelude::*, px, rgb, size,
+    App, Bounds, Context, Div, FocusHandle, FontWeight, KeyBinding, KeyDownEvent, KeyUpEvent, Menu,
+    MenuItem, QuitMode, Render, Stateful, SystemMenuType, TitlebarOptions, Window, WindowBounds,
+    WindowOptions, actions, div, prelude::*, px, rgb, size,
 };
 use gpui_platform::application;
 use std::time::{Duration, Instant};
@@ -21,6 +22,8 @@ use storage::Storage;
 
 const CELL_SIZE: f32 = 28.0;
 const MINI_CELL_SIZE: f32 = 15.0;
+
+actions!(tetris, [Quit, CloseWindow]);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Screen {
@@ -1677,6 +1680,7 @@ impl Render for TetrisView {
         div()
             .id("tetris-root")
             .track_focus(&focus_handle)
+            .on_action(|_: &CloseWindow, window, _| window.remove_window())
             .on_key_down(cx.listener(Self::handle_key_down))
             .on_key_up(cx.listener(Self::handle_key_up))
             .size_full()
@@ -1874,26 +1878,39 @@ fn civil_from_days(days_since_epoch: i64) -> (i64, u32, u32) {
 }
 
 fn main() {
-    application().run(|cx: &mut App| {
-        let bounds = Bounds::centered(None, size(px(980.0), px(760.0)), cx);
-        cx.open_window(
-            WindowOptions {
-                window_bounds: Some(WindowBounds::Windowed(bounds)),
-                titlebar: Some(TitlebarOptions {
-                    title: Some("Tetris".into()),
+    application()
+        .with_quit_mode(QuitMode::LastWindowClosed)
+        .run(|cx: &mut App| {
+            cx.on_action(|_: &Quit, cx| cx.quit());
+            cx.bind_keys([
+                KeyBinding::new("cmd-q", Quit, None),
+                KeyBinding::new("cmd-w", CloseWindow, None),
+            ]);
+            cx.set_menus([Menu::new("Tetris").items([
+                MenuItem::os_submenu("Services", SystemMenuType::Services),
+                MenuItem::separator(),
+                MenuItem::action("Quit Tetris", Quit),
+            ])]);
+
+            let bounds = Bounds::centered(None, size(px(980.0), px(760.0)), cx);
+            cx.open_window(
+                WindowOptions {
+                    window_bounds: Some(WindowBounds::Windowed(bounds)),
+                    titlebar: Some(TitlebarOptions {
+                        title: Some("Tetris".into()),
+                        ..Default::default()
+                    }),
                     ..Default::default()
-                }),
-                ..Default::default()
-            },
-            |window, cx| {
-                cx.new(|cx| {
-                    let focus_handle = cx.focus_handle();
-                    focus_handle.focus(window, cx);
-                    TetrisView::new(focus_handle, cx)
-                })
-            },
-        )
-        .detach_and_log_err(cx);
-        cx.activate(true);
-    });
+                },
+                |window, cx| {
+                    cx.new(|cx| {
+                        let focus_handle = cx.focus_handle();
+                        focus_handle.focus(window, cx);
+                        TetrisView::new(focus_handle, cx)
+                    })
+                },
+            )
+            .detach_and_log_err(cx);
+            cx.activate(true);
+        });
 }

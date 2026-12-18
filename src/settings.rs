@@ -2,6 +2,16 @@ use serde::{Deserialize, Serialize};
 
 use crate::game::{GameConfig, NEXT_PREVIEW_COUNT};
 
+pub const DEFAULT_SERVER_URL: &str = "https://gpui-test-soft-snowflake-7095.fly.dev";
+
+fn resolve_server_url(raw: Option<&str>) -> String {
+    raw.map(str::trim)
+        .map(|url| url.trim_end_matches('/'))
+        .filter(|url| !url.is_empty())
+        .unwrap_or(DEFAULT_SERVER_URL)
+        .to_string()
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BindingAction {
     MoveLeft,
@@ -176,6 +186,7 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
+        let env_url = std::env::var("TETRIS_API_URL").ok();
         Self {
             bindings: KeyBindings::default(),
             show_ghost: true,
@@ -184,8 +195,7 @@ impl Default for Settings {
             nickname: "Player".to_string(),
             replay_autosave: true,
             theme: Theme::Dark,
-            server_url: std::env::var("TETRIS_API_URL")
-                .unwrap_or_else(|_| "http://127.0.0.1:8080".to_string()),
+            server_url: resolve_server_url(env_url.as_deref()),
         }
     }
 }
@@ -203,7 +213,7 @@ impl Settings {
         }
         self.server_url = self.server_url.trim().trim_end_matches('/').to_string();
         if self.server_url.is_empty() {
-            self.server_url = "http://127.0.0.1:8080".to_string();
+            self.server_url = DEFAULT_SERVER_URL.to_string();
         }
     }
 
@@ -228,5 +238,30 @@ impl Settings {
         } else {
             self.starting_level + 1
         };
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn server_url_defaults_to_deployed_server_and_accepts_override() {
+        assert_eq!(resolve_server_url(None), DEFAULT_SERVER_URL);
+        assert_eq!(resolve_server_url(Some("  ")), DEFAULT_SERVER_URL);
+        assert_eq!(
+            resolve_server_url(Some(" http://127.0.0.1:8080/ ")),
+            "http://127.0.0.1:8080"
+        );
+    }
+
+    #[test]
+    fn sanitize_falls_back_to_deployed_server_when_blank() {
+        let mut settings = Settings {
+            server_url: "   ".to_string(),
+            ..Default::default()
+        };
+        settings.sanitize();
+        assert_eq!(settings.server_url, DEFAULT_SERVER_URL);
     }
 }
