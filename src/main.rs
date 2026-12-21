@@ -879,11 +879,9 @@ impl TetrisView {
                     .on_click(cx.listener(|_, _, _, cx| cx.quit())),
             )
             .child(div().h(px(8.0)))
-            .child(
-                div().text_sm().text_color(rgb(p.muted)).child(
-                    "Enter: start game  ·  Server: ".to_string() + &self.settings.server_url,
-                ),
-            )
+            .child(div().text_sm().text_color(rgb(p.muted)).child(
+                "Enter: start game  ·  Server: ".to_string() + &self.settings.server_label(),
+            ))
     }
 
     fn render_game_over(&self, cx: &mut Context<Self>) -> Div {
@@ -1019,7 +1017,7 @@ impl TetrisView {
                 div()
                     .text_sm()
                     .text_color(rgb(p.muted))
-                    .child(format!("Server: {}", self.settings.server_url)),
+                    .child(format!("Server: {}", self.settings.server_label())),
             )
             .child(
                 div()
@@ -1473,7 +1471,7 @@ impl TetrisView {
         let server_value = if self.editing_field == Some(TextField::ServerUrl) {
             format!("{}▌", self.settings.server_url)
         } else {
-            format!("{} (click to edit)", self.settings.server_url)
+            format!("{} (click to edit)", self.settings.server_label())
         };
         rows = rows.child(
             row_button("set-server", "Server URL", server_value, &p).on_click(cx.listener(

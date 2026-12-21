@@ -219,6 +219,16 @@ impl Settings {
         }
     }
 
+    /// Human-readable server label for the UI. Surfaces a hint instead of a
+    /// blank value when the build had no `TETRIS_API_URL` configured.
+    pub fn server_label(&self) -> String {
+        if self.server_url.is_empty() {
+            "not configured (set TETRIS_API_URL)".to_string()
+        } else {
+            self.server_url.clone()
+        }
+    }
+
     pub fn game_config(&self) -> GameConfig {
         GameConfig {
             preview_count: self.next_preview_count,
@@ -266,6 +276,20 @@ mod tests {
             "unexpected TETRIS_API_URL injection: {DEFAULT_SERVER_URL:?}"
         );
         assert!(!DEFAULT_SERVER_URL.ends_with('/'));
+    }
+
+    #[test]
+    fn server_label_hints_when_url_is_missing() {
+        let mut settings = Settings {
+            server_url: String::new(),
+            ..Default::default()
+        };
+        assert_eq!(
+            settings.server_label(),
+            "not configured (set TETRIS_API_URL)"
+        );
+        settings.server_url = "http://127.0.0.1:8080".to_string();
+        assert_eq!(settings.server_label(), "http://127.0.0.1:8080");
     }
 
     #[test]
