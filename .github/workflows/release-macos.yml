@@ -14,6 +14,8 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
+  # Baked into the app bundle as its default server URL (see build.rs).
+  TETRIS_API_URL: ${{ vars.TETRIS_API_URL }}
 
 jobs:
   release:
@@ -30,6 +32,14 @@ jobs:
       APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
     steps:
       - uses: actions/checkout@v7
+
+      - name: Check server URL
+        run: |
+          if [[ -z "$TETRIS_API_URL" ]]; then
+            echo "error: repository variable TETRIS_API_URL is not set" >&2
+            echo "hint: gh variable set TETRIS_API_URL --body https://your-server" >&2
+            exit 1
+          fi
 
       - uses: dtolnay/rust-toolchain@stable
         with:
