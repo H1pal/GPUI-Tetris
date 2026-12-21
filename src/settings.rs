@@ -2,7 +2,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::game::{GameConfig, NEXT_PREVIEW_COUNT};
 
-pub const DEFAULT_SERVER_URL: &str = "https://gpui-test-soft-snowflake-7095.fly.dev";
+/// Default API server, injected at build time by `build.rs` from `TETRIS_API_URL`
+/// (process environment or a `.env` file). Empty when the build had no URL.
+pub const DEFAULT_SERVER_URL: &str = env!("TETRIS_DEFAULT_SERVER_URL");
 
 fn resolve_server_url(raw: Option<&str>) -> String {
     raw.map(str::trim)
@@ -253,6 +255,17 @@ mod tests {
             resolve_server_url(Some(" http://127.0.0.1:8080/ ")),
             "http://127.0.0.1:8080"
         );
+    }
+
+    #[test]
+    fn default_server_url_is_injected_at_build_time() {
+        assert!(
+            DEFAULT_SERVER_URL.is_empty()
+                || DEFAULT_SERVER_URL.starts_with("https://")
+                || DEFAULT_SERVER_URL.starts_with("http://"),
+            "unexpected TETRIS_API_URL injection: {DEFAULT_SERVER_URL:?}"
+        );
+        assert!(!DEFAULT_SERVER_URL.ends_with('/'));
     }
 
     #[test]
