@@ -35,8 +35,9 @@ jobs:
 
       - name: Check server URL
         run: |
-          if [[ -z "$TETRIS_API_URL" ]]; then
-            echo "error: repository variable TETRIS_API_URL is not set" >&2
+          url="${TETRIS_API_URL//[[:space:]]/}"
+          if [[ ! "$url" =~ ^https?:// ]]; then
+            echo "error: repository variable TETRIS_API_URL must be set to an http(s) URL" >&2
             echo "hint: gh variable set TETRIS_API_URL --body https://your-server" >&2
             exit 1
           fi
