@@ -12,6 +12,7 @@
 #   SIGN_IDENTITY    codesign identity, "-" for ad-hoc (default: "-")
 #   UNIVERSAL        1 to build arm64 + x86_64 and lipo them together
 #   MIN_MACOS        LSMinimumSystemVersion (default: 11.0, matching the binary)
+#   TETRIS_API_URL   Default API server baked into the app (env var, else .env)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

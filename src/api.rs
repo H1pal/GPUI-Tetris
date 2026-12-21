@@ -63,11 +63,23 @@ fn agent() -> ureq::Agent {
         .build()
 }
 
+fn require_server_url(server_url: &str) -> Result<&str, String> {
+    let trimmed = server_url.trim();
+    if trimmed.is_empty() {
+        return Err(
+            "server URL is not configured: set TETRIS_API_URL in .env or the environment"
+                .to_string(),
+        );
+    }
+    Ok(trimmed)
+}
+
 fn endpoint(server_url: &str, path: &str) -> String {
     format!("{}{}", server_url.trim_end_matches('/'), path)
 }
 
 pub fn submit_run(server_url: &str, run: &GameRun) -> Result<(), String> {
+    let server_url = require_server_url(server_url)?;
     let payload = SubmitRunPayload {
         run_id: &run.id,
         player_id: &run.player_id,
@@ -99,6 +111,7 @@ pub fn fetch_leaderboard(
     player_id: &str,
     limit: usize,
 ) -> Result<LeaderboardResponse, String> {
+    let server_url = require_server_url(server_url)?;
     let response = agent()
         .get(&endpoint(server_url, "/api/v1/leaderboard"))
         .query("limit", &limit.to_string())
@@ -120,6 +133,16 @@ mod tests {
         assert_eq!(
             endpoint("http://localhost:8080/", "/api/v1/runs"),
             "http://localhost:8080/api/v1/runs"
+        );
+    }
+
+    #[test]
+    fn blank_server_url_is_rejected_before_any_request() {
+        let error = require_server_url("   ").unwrap_err();
+        assert!(error.contains("TETRIS_API_URL"));
+        assert_eq!(
+            require_server_url(" http://localhost:8080 ").unwrap(),
+            "http://localhost:8080"
         );
     }
 }
