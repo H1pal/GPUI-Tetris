@@ -72,7 +72,7 @@ Finder/Dock에서 실행한 macOS 앱 번들은 셸 환경변수를 물려받지
 | --- | --- | --- |
 | GitHub 저장소 변수 | `TETRIS_API_URL` | 클라이언트 빌드에 주입. 릴리스 워크플로는 비어 있거나 http(s)가 아니면 중단 |
 | GitHub 시크릿 | `FLY_API_TOKEN` | 서버 배포 |
-| GitHub 시크릿 | `TETRIS_IP_SALT` (Fly) | 운영 IP 해시 salt. Fly secrets로 설정 |
+| Fly.io secret | `TETRIS_IP_SALT` | 운영 IP 해시 salt. `flyctl secrets set`으로 설정 |
 | GitHub 시크릿 | `APPLE_*` | 선택: Developer ID 서명·공증 |
 
 저장소 변수 설정:
