@@ -47,14 +47,42 @@ cargo run -p tetris-server
 ### 클라이언트
 
 ```bash
+cp .env.example .env   # TETRIS_API_URL=https://... 로 수정
 cargo run
 # 로컬 서버를 사용할 때
 TETRIS_API_URL=http://127.0.0.1:8080 cargo run
 ```
 
-기본 서버 URL은 배포된 Fly.io 서버(`https://gpui-test-soft-snowflake-7095.fly.dev`)입니다.
-`TETRIS_API_URL`은 실행 환경에서만 우선하며, 앱 번들처럼 셸 환경 변수가 전달되지 않는
-경우에는 설정 화면의 **Server URL** 값을 사용합니다.
+서버 URL은 소스 코드에 하드코딩하지 않습니다. `build.rs`가 컴파일 시점에
+`TETRIS_API_URL`을 읽어 바이너리에 기본값으로 주입합니다.
+
+1. 프로세스 환경변수 `TETRIS_API_URL` (CI·릴리스 빌드)
+2. 저장소 루트의 `.env` 파일 (로컬 개발, git에 커밋되지 않음)
+3. 둘 다 없으면 빈 값 → 앱은 “not configured”로 표시하고 업로드·순위표 요청 시 안내합니다.
+
+`.env`는 `KEY=value` 형식만 지원하며, `#` 주석(줄 전체 또는 공백 뒤 인라인),
+따옴표, `export` 접두사를 허용합니다. 같은 키가 여러 번 나오면 마지막 값이 이깁니다.
+프로세스 환경변수가 **설정되어 있으면** 빈 값이어도 `.env`보다 우선하므로,
+`TETRIS_API_URL= cargo build`로 로컬 `.env`를 무시할 수 있습니다. `.env`를 빌드 후에
+처음 만들었다면 `touch build.rs`로 다시 읽게 하세요.
+
+실행 시에는 같은 변수가 다시 한 번 우선합니다. 즉
+`TETRIS_API_URL=http://127.0.0.1:8080 cargo run`처럼 재빌드 없이 임시로 바꿀 수 있고,
+셸 환경변수가 전달되지 않는 앱 번들은 빌드 시 주입된 값을 사용합니다. 앱 번들에서도
+값을 바꾸려면 설정 화면의 **Server URL**을 사용합니다(설정 파일에 저장).
+
+참고로 `settings.json`에 저장된 **Server URL** 값이 있으면 빌드 기본값보다 우선합니다.
+설정 화면에서 한 번 바꾼 앱은 그 값으로 계속 동작합니다.
+
+> 주의: 서버 URL은 비밀이 아닙니다. 데스크톱 바이너리에 포함되고 네트워크 요청에도
+> 드러나므로, `.env`는 “코드에서 분리”를 위한 수단이지 값을 숨겨 주지는 않습니다.
+> API 키처럼 실제 비밀 값은 서버(예: `FLY_API_TOKEN`)에만 두세요.
+
+릴리스 워크플로는 저장소 변수 `TETRIS_API_URL`을 사용합니다. 없으면 배포를 중단합니다.
+
+```bash
+gh variable set TETRIS_API_URL --body https://gpui-test-soft-snowflake-7095.fly.dev
+```
 
 설정 파일은 macOS 기준 `~/Library/Application Support/gpui-tetris/`에 저장됩니다.
 `TETRIS_DATA_DIR`로 저장 디렉터리를 변경할 수 있습니다.

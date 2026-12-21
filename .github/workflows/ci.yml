@@ -16,6 +16,10 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
+  # Baked into the client binary as its default server URL (see build.rs).
+  # Empty is allowed here: tests and clippy still run, the app just starts
+  # without a default server.
+  TETRIS_API_URL: ${{ vars.TETRIS_API_URL }}
 
 jobs:
   server:

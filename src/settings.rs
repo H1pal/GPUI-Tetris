@@ -2,12 +2,17 @@ use serde::{Deserialize, Serialize};
 
 use crate::game::{GameConfig, NEXT_PREVIEW_COUNT};
 
-pub const DEFAULT_SERVER_URL: &str = "https://gpui-test-soft-snowflake-7095.fly.dev";
+/// Default API server, injected at build time by `build.rs` from `TETRIS_API_URL`
+/// (process environment or a `.env` file). Empty when the build had no URL.
+pub const DEFAULT_SERVER_URL: &str = env!("TETRIS_DEFAULT_SERVER_URL");
+
+fn clean_server_url(raw: &str) -> Option<&str> {
+    let url = raw.trim().trim_end_matches('/');
+    (!url.is_empty()).then_some(url)
+}
 
 fn resolve_server_url(raw: Option<&str>) -> String {
-    raw.map(str::trim)
-        .map(|url| url.trim_end_matches('/'))
-        .filter(|url| !url.is_empty())
+    raw.and_then(clean_server_url)
         .unwrap_or(DEFAULT_SERVER_URL)
         .to_string()
 }
@@ -186,7 +191,6 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        let env_url = std::env::var("TETRIS_API_URL").ok();
         Self {
             bindings: KeyBindings::default(),
             show_ghost: true,
@@ -195,12 +199,25 @@ impl Default for Settings {
             nickname: "Player".to_string(),
             replay_autosave: true,
             theme: Theme::Dark,
-            server_url: resolve_server_url(env_url.as_deref()),
+            server_url: resolve_server_url(None),
         }
     }
 }
 
 impl Settings {
+    /// Overrides the server URL with an explicit runtime value (normally
+    /// `TETRIS_API_URL`). Blank values are ignored.
+    pub fn override_server_url(&mut self, raw: Option<&str>) {
+        if let Some(url) = raw.and_then(clean_server_url) {
+            self.server_url = url.to_string();
+        }
+    }
+
+    /// Re-applies the `TETRIS_API_URL` environment override, if set.
+    pub fn apply_env_override(&mut self) {
+        self.override_server_url(std::env::var("TETRIS_API_URL").ok().as_deref());
+    }
+
     pub fn sanitize(&mut self) {
         self.bindings.sanitize();
         if ![1, 3, 5].contains(&self.next_preview_count) {
@@ -214,6 +231,16 @@ impl Settings {
         self.server_url = self.server_url.trim().trim_end_matches('/').to_string();
         if self.server_url.is_empty() {
             self.server_url = DEFAULT_SERVER_URL.to_string();
+        }
+    }
+
+    /// Human-readable server label for the UI. Surfaces a hint instead of a
+    /// blank value when the build had no `TETRIS_API_URL` configured.
+    pub fn server_label(&self) -> String {
+        if self.server_url.is_empty() {
+            "not configured (set TETRIS_API_URL)".to_string()
+        } else {
+            self.server_url.clone()
         }
     }
 
@@ -253,6 +280,43 @@ mod tests {
             resolve_server_url(Some(" http://127.0.0.1:8080/ ")),
             "http://127.0.0.1:8080"
         );
+    }
+
+    #[test]
+    fn default_server_url_is_injected_at_build_time() {
+        assert!(
+            DEFAULT_SERVER_URL.is_empty()
+                || DEFAULT_SERVER_URL.starts_with("https://")
+                || DEFAULT_SERVER_URL.starts_with("http://"),
+            "unexpected TETRIS_API_URL injection: {DEFAULT_SERVER_URL:?}"
+        );
+        assert!(!DEFAULT_SERVER_URL.ends_with('/'));
+    }
+
+    #[test]
+    fn override_server_url_ignores_blank_and_trims() {
+        let mut settings = Settings {
+            server_url: "http://localhost:9999".to_string(),
+            ..Default::default()
+        };
+        settings.override_server_url(Some("   "));
+        assert_eq!(settings.server_url, "http://localhost:9999");
+        settings.override_server_url(Some(" http://127.0.0.1:8080/ "));
+        assert_eq!(settings.server_url, "http://127.0.0.1:8080");
+    }
+
+    #[test]
+    fn server_label_hints_when_url_is_missing() {
+        let mut settings = Settings {
+            server_url: String::new(),
+            ..Default::default()
+        };
+        assert_eq!(
+            settings.server_label(),
+            "not configured (set TETRIS_API_URL)"
+        );
+        settings.server_url = "http://127.0.0.1:8080".to_string();
+        assert_eq!(settings.server_label(), "http://127.0.0.1:8080");
     }
 
     #[test]

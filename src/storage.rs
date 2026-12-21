@@ -88,16 +88,16 @@ impl Storage {
     }
 
     pub fn load_settings(&self) -> Settings {
+        let mut settings = self.load_settings_without_env();
+        settings.apply_env_override();
+        settings
+    }
+
+    fn load_settings_without_env(&self) -> Settings {
         let mut settings = fs::read_to_string(self.path(SETTINGS_FILE))
             .ok()
             .and_then(|text| serde_json::from_str::<Settings>(&text).ok())
             .unwrap_or_default();
-        if let Ok(url) = std::env::var("TETRIS_API_URL") {
-            let url = url.trim().trim_end_matches('/');
-            if !url.is_empty() {
-                settings.server_url = url.to_string();
-            }
-        }
         settings.sanitize();
         settings
     }
@@ -184,11 +184,27 @@ mod tests {
         settings.sanitize();
         storage.save_settings(&settings).unwrap();
 
-        let loaded = storage.load_settings();
+        let loaded = storage.load_settings_without_env();
         assert_eq!(loaded.nickname, "Neo");
         assert_eq!(loaded.next_preview_count, 5);
         assert_eq!(loaded.starting_level, 10);
         assert_eq!(loaded.server_url, "http://localhost:9999");
+        let _ = fs::remove_dir_all(&storage.dir);
+    }
+
+    #[test]
+    fn runtime_env_override_wins_over_saved_settings() {
+        let storage = temp_storage();
+        let settings = Settings {
+            server_url: "http://localhost:9999".to_string(),
+            ..Default::default()
+        };
+        storage.save_settings(&settings).unwrap();
+
+        let mut loaded = storage.load_settings_without_env();
+        assert_eq!(loaded.server_url, "http://localhost:9999");
+        loaded.override_server_url(Some(" http://127.0.0.1:8080/ "));
+        assert_eq!(loaded.server_url, "http://127.0.0.1:8080");
         let _ = fs::remove_dir_all(&storage.dir);
     }
 
