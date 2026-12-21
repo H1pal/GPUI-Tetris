@@ -6,10 +6,13 @@ use crate::game::{GameConfig, NEXT_PREVIEW_COUNT};
 /// (process environment or a `.env` file). Empty when the build had no URL.
 pub const DEFAULT_SERVER_URL: &str = env!("TETRIS_DEFAULT_SERVER_URL");
 
+fn clean_server_url(raw: &str) -> Option<&str> {
+    let url = raw.trim().trim_end_matches('/');
+    (!url.is_empty()).then_some(url)
+}
+
 fn resolve_server_url(raw: Option<&str>) -> String {
-    raw.map(str::trim)
-        .map(|url| url.trim_end_matches('/'))
-        .filter(|url| !url.is_empty())
+    raw.and_then(clean_server_url)
         .unwrap_or(DEFAULT_SERVER_URL)
         .to_string()
 }
@@ -188,7 +191,6 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        let env_url = std::env::var("TETRIS_API_URL").ok();
         Self {
             bindings: KeyBindings::default(),
             show_ghost: true,
@@ -197,12 +199,25 @@ impl Default for Settings {
             nickname: "Player".to_string(),
             replay_autosave: true,
             theme: Theme::Dark,
-            server_url: resolve_server_url(env_url.as_deref()),
+            server_url: resolve_server_url(None),
         }
     }
 }
 
 impl Settings {
+    /// Overrides the server URL with an explicit runtime value (normally
+    /// `TETRIS_API_URL`). Blank values are ignored.
+    pub fn override_server_url(&mut self, raw: Option<&str>) {
+        if let Some(url) = raw.and_then(clean_server_url) {
+            self.server_url = url.to_string();
+        }
+    }
+
+    /// Re-applies the `TETRIS_API_URL` environment override, if set.
+    pub fn apply_env_override(&mut self) {
+        self.override_server_url(std::env::var("TETRIS_API_URL").ok().as_deref());
+    }
+
     pub fn sanitize(&mut self) {
         self.bindings.sanitize();
         if ![1, 3, 5].contains(&self.next_preview_count) {
@@ -276,6 +291,18 @@ mod tests {
             "unexpected TETRIS_API_URL injection: {DEFAULT_SERVER_URL:?}"
         );
         assert!(!DEFAULT_SERVER_URL.ends_with('/'));
+    }
+
+    #[test]
+    fn override_server_url_ignores_blank_and_trims() {
+        let mut settings = Settings {
+            server_url: "http://localhost:9999".to_string(),
+            ..Default::default()
+        };
+        settings.override_server_url(Some("   "));
+        assert_eq!(settings.server_url, "http://localhost:9999");
+        settings.override_server_url(Some(" http://127.0.0.1:8080/ "));
+        assert_eq!(settings.server_url, "http://127.0.0.1:8080");
     }
 
     #[test]

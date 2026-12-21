@@ -1593,6 +1593,7 @@ impl TetrisView {
                     button("set-reset", "Reset Defaults", &p).on_click(cx.listener(
                         |this, _, _, cx| {
                             this.settings = Settings::default();
+                            this.settings.apply_env_override();
                             this.settings.sanitize();
                             this.save_settings();
                             this.editing_field = None;
