@@ -17,10 +17,10 @@ macOS 앱 번들 생성, 서명·공증, GitHub Release 절차입니다. 릴리�
 
 | 대상 | 배포 시점 | 배포 단위 |
 | --- | --- | --- |
-| 서버 | `main` push·merge 후 CI 통과 | `main` 커밋 (Fly.io 자동 배포) |
+| 서버 | `main` push·merge 후 CI 통과, 서버 이미지 입력 변경 | `main` 커밋 (Fly.io 자동 배포) |
 | macOS 앱 | `v<버전>` 태그 push | 태그와 GitHub Release 자산 |
 
-`main`은 항상 배포 가능한 상태를 유지합니다. `release` 브랜치는 배포를 위한 상시 브랜치가 아니며,
+`main`은 항상 배포 가능한 상태를 유지합니다. 문서·클라이언트만 바뀐 push는 서버를 재배포하지 않습니다. `release` 브랜치는 배포를 위한 상시 브랜치가 아니며,
 릴리스 준비가 필요할 때만 만드는 **단명 준비 브랜치**입니다.
 
 ### 릴리스 브랜치 정책
@@ -158,22 +158,29 @@ git status --short
 
 ## 서버 배포
 
-서버는 `main` push·merge 후 `.github/workflows/ci.yml`의 `server`·`client` 검사가 통과하면
-`deploy` 잡이 Fly.io에 자동 배포합니다.
+서버는 `main` push·merge 후 `.github/workflows/ci.yml`의 `server`·`client` 검사가 통과하고,
+서버 이미지 입력이 바뀐 경우에만 `deploy` 잡이 Fly.io에 자동 배포합니다.
 
 | 항목 | 내용 |
 | --- | --- |
-| 트리거 | `main` push·merge |
+| 트리거 | `main` push·merge 중 서버 이미지 입력 변경 |
 | 배포 대상 | Fly.io 앱 `gpui-test-soft-snowflake-7095` |
 | 헬스 체크 | `GET /healthz` |
 | 필요한 시크릿 | GitHub `FLY_API_TOKEN`, Fly.io `TETRIS_IP_SALT` |
 
 - `release/*` 브랜치 push로는 서버가 배포되지 않습니다.
-- 문서만 바뀐 push도 `deploy` 잡이 실행됩니다. 서버 코드가 그대로면 같은 이미지가 재배포됩니다.
+- `changes` 잡이 `scripts/changed-server-image.sh`로 push 범위의 서버 이미지 입력 변경을 판별합니다.
+- 서버 이미지 입력: `server/`, `Dockerfile`, `.dockerignore`, `fly.toml`, `Cargo.toml`, `Cargo.lock`
+- 문서·`src/`만 바뀐 push와 클라이언트 패키지(`gpui-test`) 버전만 올린 커밋은 `deploy` 잡이 `skipped`됩니다.
+- `Cargo.toml`·`Cargo.lock`의 다른 변경은 의존성·워크스페이스 영향일 수 있으므로 배포합니다.
+- 이전 커밋을 알 수 없는 push(force push, 새 브랜치, 얕은 이력)도 배포합니다.
+- 강제 배포나 롤백은 자동 배포를 기다리지 않고 아래 `flyctl deploy` 명령을 사용합니다.
+  `ci.yml`의 `workflow_dispatch`는 검사만 실행하고 배포하지 않습니다.
 - 배포 확인과 롤백은 [서버 운영](operations.md)을 따릅니다.
 
 ```bash
 gh run list --branch main --limit 5
+gh run view <run-id> --log | rg "server image changed|skipped"
 flyctl status --app gpui-test-soft-snowflake-7095
 flyctl logs --app gpui-test-soft-snowflake-7095
 curl -fsS https://gpui-test-soft-snowflake-7095.fly.dev/healthz

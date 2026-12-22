@@ -19,7 +19,11 @@
 
 ## 배포
 
-`main`에 push하면 `ci.yml`의 `server`·`client` 잡이 통과한 뒤 `deploy` 잡이 Fly.io에 배포합니다.
+`main`에 push하면 `ci.yml`의 `server`·`client` 잡이 통과하고, `changes` 잡이 서버 이미지 입력(`server/`, `Dockerfile`, `.dockerignore`, `fly.toml`, `Cargo.toml`, `Cargo.lock`) 변경을 감지한 경우에만 `deploy` 잡이 Fly.io에 배포합니다.
+
+- 문서·`src/`만 바뀐 push와 클라이언트 패키지(`gpui-test`) 버전만 올린 커밋은 `deploy` 잡이 `skipped`됩니다.
+- 이전 커밋을 알 수 없는 push(force push, 신규 브랜치, 얕은 이력)는 배포합니다.
+- 강제 배포·롤백은 `ci.yml`의 `workflow_dispatch`(검사만 실행)가 아니라 아래 `flyctl deploy` 명령을 사용합니다.
 
 ```bash
 flyctl deploy --remote-only --ha=false --strategy immediate --app gpui-test-soft-snowflake-7095

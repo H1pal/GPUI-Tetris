@@ -141,11 +141,13 @@ GitHub는 기본 브랜치인 `main`을 대상으로 하는 PR에서 `Resolve #1
 
 | 대상 | 배포 시점 | 방법 |
 | --- | --- | --- |
-| 서버 | `main` push·merge 후 CI 통과 | Fly.io 자동 배포 (`ci.yml`의 `deploy` 잡) |
+| 서버 | `main` push·merge 후 CI 통과하고 서버 이미지 입력이 바뀐 경우 | Fly.io 자동 배포 (`ci.yml`의 `deploy` 잡) |
 | macOS 앱 | `v<버전>` 태그 push | GitHub Release 생성 및 zip 첨부 (`release-macos.yml`) |
 
 - `release/*` 브랜치 push는 서버 배포나 앱 릴리스 트리거가 아닙니다.
-- 문서만 바뀐 `main` push도 서버 `deploy` 잡이 실행됩니다. 서버 코드가 같으면 같은 이미지가 재배포됩니다.
+- 문서·`src/`만 바뀐 `main` push와 클라이언트 패키지 버전만 올린 커밋은 `deploy` 잡이 `skipped`됩니다.
+  `scripts/changed-server-image.sh`가 서버 이미지 입력(`server/`, `Dockerfile`, `.dockerignore`, `fly.toml`, `Cargo.toml`, `Cargo.lock`) 변경을 판별합니다.
+- 강제 배포·롤백은 `ci.yml`의 `workflow_dispatch`가 아니라 `flyctl deploy`로 실행합니다.
 - 서버 배포 확인·롤백은 [서버 운영](operations.md), 앱 릴리스·사용자 업데이트는 [릴리스](release.md)를 따릅니다.
 - 태그는 한 번 push하면 변경하지 않습니다. 잘못된 태그는 삭제·재사용하지 말고 새 버전으로 다시 릴리스합니다.
 
