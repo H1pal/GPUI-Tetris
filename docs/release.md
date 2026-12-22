@@ -1,6 +1,7 @@
 # 릴리스
 
 macOS 앱 번들 생성, 서명·공증, GitHub Release 절차입니다. 릴리스는 `main` 기준으로 진행합니다.
+이 문서는 릴리스 브랜치 정책, 서버 자동 배포와 클라이언트 태그 릴리스의 차이, 사용자 업데이트 절차도 함께 설명합니다.
 
 ## 버전 규칙
 
@@ -8,6 +9,138 @@ macOS 앱 번들 생성, 서명·공증, GitHub Release 절차입니다. 릴리�
 - 태그는 `v<버전>` 형식입니다. 예: `Cargo.toml`이 `0.2.0`이면 `v0.2.0`.
 - 태그 버전과 `Cargo.toml` 버전이 다르면 릴리스 워크플로가 중단됩니다.
 - 서버 패키지(`server/Cargo.toml`) 버전은 별도로 관리합니다.
+- 이미 사용한 태그는 재사용하지 않습니다. 새 릴리스는 항상 새 버전으로 만듭니다.
+
+## 배포 단위와 릴리스 브랜치
+
+배포 단위는 브랜치가 아니라 **`main`에 병합된 커밋과 `v<버전>` 태그**입니다.
+
+| 대상 | 배포 시점 | 배포 단위 |
+| --- | --- | --- |
+| 서버 | `main` push·merge 후 CI 통과 | `main` 커밋 (Fly.io 자동 배포) |
+| macOS 앱 | `v<버전>` 태그 push | 태그와 GitHub Release 자산 |
+
+`main`은 항상 배포 가능한 상태를 유지합니다. `release` 브랜치는 배포를 위한 상시 브랜치가 아니며,
+릴리스 준비가 필요할 때만 만드는 **단명 준비 브랜치**입니다.
+
+### 릴리스 브랜치 정책
+
+| 브랜치·태그 | 역할 |
+| --- | --- |
+| `main` | 배포 기준입니다. 서버는 push 시 자동 배포됩니다. |
+| `develop` | 기능·버그·문서 작업의 통합 브랜치이자 PR 대상입니다. |
+| `release/v<버전>` | 선택 사항입니다. 버전 bump, 릴리스 노트, QA를 위한 단명 브랜치입니다. |
+| `hotfix/#<이슈번호>-<요약>` | 운영 긴급 수정입니다. `main`에서 시작합니다. |
+| `v<버전>` 태그 | 실제 앱 배포 단위입니다. 한 번 push하면 변경하지 않습니다. |
+
+**상시 `release` 브랜치를 사용하지 않는 이유**
+
+| 문제 | 설명 |
+| --- | --- |
+| 이중 관리 | `main`과 `release`가 갈라져 같은 수정을 양쪽에 반영해야 합니다. |
+| 핫픽스 누락 | 긴급 수정을 `main`에만 넣고 `release`에 빠뜨리기 쉽습니다. |
+| 배포 기준 모호 | 실제 배포가 `main`인지 `release`인지 사람이 기억해야 합니다. |
+| 태그 불일치 | 브랜치 최신 커밋과 배포 태그가 달라질 수 있습니다. |
+| CI/CD 복잡도 | 어떤 브랜치 push가 서버 배포를 트리거하는지 규칙이 늘어납니다. |
+| 재현성 저하 | 배포 버전을 태그가 아니라 브랜치 이력으로 추적해야 합니다. |
+
+### 릴리스 준비 브랜치를 만드는 경우
+
+- 여러 기능을 묶어 릴리스 후보를 만들고 QA가 필요할 때
+- 버전 bump와 릴리스 노트를 별도 PR로 검토해야 할 때
+- 릴리스 직전 동결(freeze) 기간이 필요할 때
+
+### 만들지 않아도 되는 경우
+
+- `main`이 항상 배포 가능한 상태이고 변경이 작을 때
+- 버전 bump PR과 `develop → main` PR만으로 충분할 때
+
+기본은 **릴리스 브랜치 없이 진행**하고, 필요할 때만 `release/v<버전>`을 만듭니다.
+
+### 기본 릴리스 절차: 릴리스 브랜치 없이
+
+1. `develop`에서 버전 bump와 릴리스 노트를 준비하고 PR을 엽니다.
+2. PR이 `develop`에 병합되면 `develop → main` 릴리스 PR을 엽니다.
+3. `main` 병합 후 태그를 push합니다.
+
+```bash
+git switch develop
+git pull --ff-only
+git switch -c 'chore/#123-release-v0.1.1'
+
+# Cargo.toml version을 0.1.1로 수정하고 릴리스 노트를 정리합니다.
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+
+git push -u origin HEAD
+gh pr create --base develop --title '[Chore] v0.1.1 릴리스 준비 (#123)'
+
+# 버전 bump PR이 develop에 병합된 뒤 develop → main 릴리스 PR을 엽니다.
+gh pr create --base main --head develop --title '[Chore] v0.1.1 릴리스 (#124)'
+
+# develop → main PR을 병합한 뒤 main에서 태그를 만듭니다.
+git switch main
+git pull --ff-only
+git tag v0.1.1
+git push origin v0.1.1
+```
+
+### 릴리스 준비 브랜치를 사용하는 절차
+
+릴리스 브랜치는 `develop`에서 시작해 `main`으로 PR합니다. 릴리스 준비 변경만 담고,
+기능 개발이나 무관한 수정은 넣지 않습니다.
+
+```bash
+git switch develop
+git pull --ff-only
+git switch -c release/v0.1.1
+
+# Cargo.toml version bump, 릴리스 노트, 체크리스트만 수정합니다.
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+
+git push -u origin release/v0.1.1
+gh pr create --base main --head release/v0.1.1 \
+  --title '[Chore] v0.1.1 릴리스 준비 (#123)'
+
+# PR 병합 후 태그를 만들고 릴리스 브랜치를 삭제합니다.
+git switch main
+git pull --ff-only
+git tag v0.1.1
+git push origin v0.1.1
+
+git branch -D release/v0.1.1
+git push origin --delete release/v0.1.1
+```
+
+릴리스 후에는 `main`의 변경을 `develop`에 PR로 반영해 버전과 릴리스 노트를 동기화합니다.
+릴리스 브랜치 push는 서버 배포나 앱 릴리스 트리거가 아닙니다.
+
+### 핫픽스
+
+운영 긴급 수정은 `main`에서 시작하고, 수정과 패치 버전 bump를 함께 담아 `main`으로 PR합니다.
+
+```bash
+git switch main
+git pull --ff-only
+git switch -c 'hotfix/#124-score-fix'
+
+# 수정과 테스트, Cargo.toml 패치 버전 bump를 함께 반영합니다.
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+
+git push -u origin HEAD
+gh pr create --base main --title '[Hotfix] 점수 중복 제출 수정 (#124)'
+
+# 병합 후 패치 태그를 만들고 main을 develop에 PR로 반영합니다.
+git switch main
+git pull --ff-only
+git tag v0.1.2
+git push origin v0.1.2
+```
 
 ## 사전 조건
 
@@ -23,7 +156,30 @@ gh variable list
 git status --short
 ```
 
-## 릴리스 워크플로
+## 서버 배포
+
+서버는 `main` push·merge 후 `.github/workflows/ci.yml`의 `server`·`client` 검사가 통과하면
+`deploy` 잡이 Fly.io에 자동 배포합니다.
+
+| 항목 | 내용 |
+| --- | --- |
+| 트리거 | `main` push·merge |
+| 배포 대상 | Fly.io 앱 `gpui-test-soft-snowflake-7095` |
+| 헬스 체크 | `GET /healthz` |
+| 필요한 시크릿 | GitHub `FLY_API_TOKEN`, Fly.io `TETRIS_IP_SALT` |
+
+- `release/*` 브랜치 push로는 서버가 배포되지 않습니다.
+- 문서만 바뀐 push도 `deploy` 잡이 실행됩니다. 서버 코드가 그대로면 같은 이미지가 재배포됩니다.
+- 배포 확인과 롤백은 [서버 운영](operations.md)을 따릅니다.
+
+```bash
+gh run list --branch main --limit 5
+flyctl status --app gpui-test-soft-snowflake-7095
+flyctl logs --app gpui-test-soft-snowflake-7095
+curl -fsS https://gpui-test-soft-snowflake-7095.fly.dev/healthz
+```
+
+## 클라이언트 릴리스 워크플로
 
 `.github/workflows/release-macos.yml`은 `v*` 태그 push 또는 수동 실행(`workflow_dispatch`)으로 동작합니다.
 
@@ -40,8 +196,8 @@ git status --short
 ```bash
 git switch main
 git pull --ff-only
-git tag v0.2.0
-git push origin v0.2.0
+git tag v0.1.1
+git push origin v0.1.1
 ```
 
 태그는 한 번 push하면 되돌리지 않습니다. 잘못된 태그를 push했다면 삭제 후 재태그하지 말고, 새 버전으로 다시 릴리스합니다.
@@ -127,12 +283,34 @@ base64 -i DeveloperID.p12 | pbcopy
 | 확인 항목 | 방법 |
 | --- | --- |
 | 워크플로 성공 | `gh run list --workflow release-macos.yml` |
-| Release 자산 | `gh release view v0.2.0 --json assets` |
-| zip 내용 | `unzip -l dist/Tetris-0.2.0.zip` |
+| Release 자산 | `gh release view v0.1.1 --json assets` |
+| zip 내용 | `unzip -l dist/Tetris-0.1.1.zip` |
 | 번들 서명 | `codesign --verify --strict --verbose=2 dist/Tetris.app` |
 | 공증(Developer ID) | `spctl -a -vv dist/Tetris.app` — `accepted` |
 | 주입된 서버 URL | `strings dist/Tetris.app/Contents/MacOS/Tetris \| rg gpui-test` |
 | 앱 실행 | 다운로드한 앱 실행, 순위표·점수 업로드 확인 |
+
+## 사용자 업데이트
+
+현재 앱에는 자동 업데이트 기능이 없습니다. 새 버전은 GitHub Releases에서 직접 내려받아 교체합니다.
+
+1. 실행 중인 앱을 종료합니다.
+2. GitHub Releases(https://github.com/H1pal/GPUI-Tetris/releases)에서 최신 `Tetris-<버전>.zip`을 다운로드합니다.
+3. 압축을 풀고 기존 `Tetris.app`을 새 앱으로 교체합니다. 보통 `/Applications`에 둡니다.
+4. 새 앱을 실행합니다.
+
+- 설정·기록·플레이어 ID는 `~/Library/Application Support/gpui-tetris/`에 있으므로 앱을 교체해도 유지됩니다.
+- `settings.json`에 저장된 `server_url`은 빌드 기본값보다 우선합니다. 서버 주소가 바뀐 릴리스는 설정 화면에서 서버 URL을 초기화하거나 `server_url`을 지워야 새 기본값이 적용됩니다.
+- ad-hoc 서명 빌드는 다른 Mac에서 Gatekeeper가 첫 실행을 막을 수 있습니다. 릴리스 노트에 아래 안내를 포함합니다.
+
+```text
+Finder에서 Tetris.app 우클릭 → 열기
+또는
+xattr -dr com.apple.quarantine /Applications/Tetris.app
+```
+
+자동 업데이트가 필요해지면 Sparkle 연동 또는 GitHub Releases 최신 버전 확인 기능을 별도 이슈로 추가합니다.
+현재는 수동 교체 방식을 유지합니다.
 
 ## 문제 해결
 
