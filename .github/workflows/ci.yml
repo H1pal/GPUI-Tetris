@@ -50,10 +50,34 @@ jobs:
       - run: cargo test -p gpui-test
       - run: cargo clippy -p gpui-test --all-targets -- -D warnings
 
+  changes:
+    name: changes
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      server: ${{ steps.server.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The script diffs the pushed range, so it needs both commits.
+          fetch-depth: 0
+      - name: Detect server image changes
+        id: server
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+          AFTER_SHA: ${{ github.sha }}
+        run: |
+          changed="$(./scripts/changed-server-image.sh "$BEFORE_SHA" "$AFTER_SHA")"
+          echo "changed=$changed" >> "$GITHUB_OUTPUT"
+          echo "server image changed: $changed"
+
   deploy:
     name: deploy
-    needs: [server, client]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [server, client, changes]
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      needs.changes.outputs.server == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment:
