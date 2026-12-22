@@ -9,7 +9,7 @@ GPUI 기반 데스크톱 테트리스 클라이언트와 온라인 순위표 서
 | [개발 환경](docs/development.md) | 요구 사항, 로컬 실행, 디버깅, 데이터 디렉터리 |
 | [설정과 환경변수](docs/configuration.md) | 서버 URL 우선순위, `.env` 문법, 서버·CI 설정 |
 | [테스트](docs/testing.md) | 테스트 구조, 실행 명령, 수동 QA 체크리스트 |
-| [릴리스](docs/release.md) | macOS 번들, 서명·공증, 버전 태그, GitHub Release |
+| [릴리스](docs/release.md) | 릴리스 브랜치 정책, macOS 번들·서명·공증, 사용자 업데이트 |
 | [서버 운영](docs/operations.md) | Fly.io 배포, 상태·로그, 장애 대응, 롤백 |
 | [GitHub 작업 규칙](docs/git-workflow.md) | 이슈·브랜치·커밋·PR 명명 규칙과 작업 순서 |
 | [보안 정책](SECURITY.md) | 취약점 신고, 비밀값 관리, 신뢰 모델 |
