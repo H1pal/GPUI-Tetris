@@ -4,6 +4,7 @@ mod record;
 mod session;
 mod settings;
 mod storage;
+mod update;
 
 use gpui::{
     App, Bounds, Context, Div, FocusHandle, FontWeight, KeyBinding, KeyDownEvent, KeyUpEvent, Menu,
@@ -19,6 +20,7 @@ use record::{GameRun, InputAction};
 use session::{GameSession, ReplaySession};
 use settings::{BindingAction, Settings, Theme};
 use storage::Storage;
+use update::{CURRENT_VERSION, ReleaseInfo, UpdateStatus};
 
 const CELL_SIZE: f32 = 28.0;
 const MINI_CELL_SIZE: f32 = 15.0;
@@ -119,6 +121,8 @@ struct TetrisView {
     rebinding: Option<BindingAction>,
     status_message: Option<String>,
     pending_checked: bool,
+    update_checked: bool,
+    update_status: UpdateStatus,
 }
 
 impl TetrisView {
@@ -152,6 +156,8 @@ impl TetrisView {
             rebinding: None,
             status_message: None,
             pending_checked: false,
+            update_checked: false,
+            update_status: UpdateStatus::Idle,
         }
     }
 
@@ -181,6 +187,10 @@ impl TetrisView {
         if !self.pending_checked {
             self.pending_checked = true;
             self.submit_pending_runs(cx);
+        }
+        if !self.update_checked {
+            self.update_checked = true;
+            self.check_for_updates(cx);
         }
 
         match self.screen {
@@ -375,6 +385,46 @@ impl TetrisView {
             });
         })
         .detach();
+    }
+
+    fn check_for_updates(&mut self, cx: &mut Context<Self>) {
+        self.update_status = UpdateStatus::Checking;
+        cx.notify();
+        cx.spawn(async move |this, cx| {
+            let executor = cx.background_executor().clone();
+            let result = executor
+                .spawn(async move { update::fetch_latest_release() })
+                .await;
+            let _ = this.update(cx, |view, cx| {
+                view.update_status = match result {
+                    Ok(release) if update::is_newer(&release.version, CURRENT_VERSION) => {
+                        UpdateStatus::Available(release)
+                    }
+                    Ok(_) => UpdateStatus::UpToDate,
+                    Err(error) => UpdateStatus::Failed(error),
+                };
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn open_release(&mut self, url: String, cx: &mut Context<Self>) {
+        if let Err(error) = update::open_url(&url) {
+            self.update_status = UpdateStatus::Failed(error);
+        }
+        cx.notify();
+    }
+
+    fn skip_update(&mut self, version: String, cx: &mut Context<Self>) {
+        self.settings.skipped_update_version = version;
+        self.save_settings();
+        cx.notify();
+    }
+
+    fn known_update(&self) -> Option<&ReleaseInfo> {
+        self.update_status
+            .banner_release(&self.settings.skipped_update_version)
     }
 
     fn open_history(&mut self, cx: &mut Context<Self>) {
@@ -840,7 +890,7 @@ impl TetrisView {
 
     fn render_menu(&self, cx: &mut Context<Self>) -> Div {
         let p = palette(self.settings.theme);
-        div()
+        let mut menu = div()
             .flex()
             .flex_col()
             .items_center()
@@ -856,8 +906,39 @@ impl TetrisView {
             .child(div().text_sm().text_color(rgb(p.muted)).child(format!(
                 "{}  ·  Local Best {:06}",
                 self.settings.nickname, self.best_score
-            )))
-            .child(div().h(px(10.0)))
+            )));
+        if let Some(release) = self.known_update() {
+            let version = release.version.clone();
+            let url = release.url.clone();
+            menu = menu.child(
+                panel_card(&p)
+                    .items_center()
+                    .child(
+                        div()
+                            .text_sm()
+                            .font_weight(FontWeight::BOLD)
+                            .text_color(rgb(p.accent))
+                            .child(format!("New version v{version} is available")),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_row()
+                            .gap(px(8.0))
+                            .child(button("update-open", "Open Releases", &p).on_click(
+                                cx.listener(move |this, _, _, cx| {
+                                    this.open_release(url.clone(), cx)
+                                }),
+                            ))
+                            .child(button("update-skip", "Skip This Version", &p).on_click(
+                                cx.listener(move |this, _, _, cx| {
+                                    this.skip_update(version.clone(), cx)
+                                }),
+                            )),
+                    ),
+            );
+        }
+        menu.child(div().h(px(10.0)))
             .child(
                 wide_button("menu-play", "Play", true, &p)
                     .on_click(cx.listener(|this, _, _, cx| this.start_game(cx))),
@@ -879,9 +960,11 @@ impl TetrisView {
                     .on_click(cx.listener(|_, _, _, cx| cx.quit())),
             )
             .child(div().h(px(8.0)))
-            .child(div().text_sm().text_color(rgb(p.muted)).child(
-                "Enter: start game  ·  Server: ".to_string() + &self.settings.server_label(),
-            ))
+            .child(div().text_sm().text_color(rgb(p.muted)).child(format!(
+                "Enter: start game  ·  Server: {}  ·  v{}",
+                self.settings.server_label(),
+                CURRENT_VERSION
+            )))
     }
 
     fn render_game_over(&self, cx: &mut Context<Self>) -> Div {
@@ -1478,6 +1561,19 @@ impl TetrisView {
                 |this, _, _, cx| {
                     this.editing_field = Some(TextField::ServerUrl);
                     cx.notify();
+                },
+            )),
+        );
+
+        let update_value = self
+            .update_status
+            .settings_label(CURRENT_VERSION, &self.settings.skipped_update_version);
+        rows = rows.child(
+            row_button("set-update", "Updates", update_value, &p).on_click(cx.listener(
+                |this, _, _, cx| {
+                    if !matches!(this.update_status, UpdateStatus::Checking) {
+                        this.check_for_updates(cx);
+                    }
                 },
             )),
         );
