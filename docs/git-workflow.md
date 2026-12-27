@@ -24,6 +24,7 @@
 | 테스트 | `[Test]` | `test/` | `test` | `[Test]` |
 | 성능 개선 | `[Refactor]` | `refactor/` | `perf` | `[Refactor]` |
 | 운영 긴급 수정 | `[Hotfix]` | `hotfix/` | `fix` | `[Hotfix]` |
+| 릴리스 | `[Release]` | `release/` | `chore` | `[Release]` |
 
 ## 이슈
 
@@ -44,7 +45,7 @@
 
 | 항목 | 값 |
 | --- | --- |
-| 유형 (`type`) | `feature`, `bug`, `refactor`, `docs`, `chore`, `enhancement`, `test`, `hotfix`. 저장소에 있는 `bug`, `documentation`, `enhancement` 라벨을 사용할 수 있습니다. |
+| 유형 (`type`) | `feature`, `bug`, `refactor`, `docs`, `chore`, `enhancement`, `test`, `hotfix`, `release`. 저장소에 있는 `bug`, `documentation`, `enhancement` 라벨과 `type: release` 라벨을 사용할 수 있습니다. |
 | 우선순위 (`priority`) | `critical`(즉시), `high`(높음), `medium`(보통), `low`(낮음) |
 | 작업량 (`size`) | `XS`(4시간 이내), `S`(1~2일), `M`(3~5일), `L`(1~2주), `XL`(2주 이상, 분할 검토) |
 
@@ -60,6 +61,7 @@
 | `release/v<버전>` | 릴리스 준비가 필요할 때만 `develop`에서 시작하는 단명 브랜치입니다. `main`으로 PR하고 병합 후 태그를 만든 뒤 삭제합니다. 상시 배포 브랜치가 아닙니다. 예시는 `release/v0.1.1`입니다. |
 
 - 작업 브랜치는 이슈와 1:1로 연결합니다. 이름은 `<유형>/#<이슈번호>-<영문-요약>` 형식이며 요약은 소문자 kebab-case로 씁니다.
+- 릴리스 브랜치는 예외로 `release/v<버전>` 형식을 사용합니다. 예시는 `release/v0.1.1`이며, 이슈 번호 대신 버전을 씁니다.
 - `main`에서 새 작업 브랜치를 만들지 않습니다. `hotfix/*`와 `release/*`만 예외입니다.
 - 릴리스 준비 브랜치는 이름에 버전을 사용하고 PR에서 관련 이슈를 연결합니다.
 - `release/*`는 상시 운영하지 않습니다. 릴리스가 끝나면 로컬·원격 브랜치를 삭제합니다.
@@ -71,11 +73,12 @@ git switch -c 'feature/#123-replay-speed' origin/develop
 
 ### 릴리스 준비 브랜치
 
-`release/v<버전>`은 배포 브랜치가 아니라 **릴리스 준비 브랜치**입니다.
+`release/v<버전>`은 배포 브랜치가 아니라 **릴리스 준비 브랜치**입니다. 브랜치 이름 예시는 `release/v0.1.1`입니다.
 
+- 릴리스 이슈·PR은 `[Release]` 유형을 사용합니다. 예: 이슈 `[Release] v0.1.1 릴리스`, PR `[Release] v0.1.1 릴리스 (#123)`.
+- 브랜치는 `develop`에서 시작해 `release/v0.1.1`처럼 만들고 `main`으로 PR합니다. 병합 후 `v0.1.1` 태그를 만듭니다.
 - 릴리스 브랜치 push는 서버 배포나 앱 릴리스 트리거가 아닙니다.
 - 배포는 `main` push(서버)와 `v<버전>` 태그 push(앱)로만 발생합니다.
-- 릴리스 브랜치 없이 `develop`에서 버전 bump PR → `develop → main` PR → 태그 순서로 진행할 수 있습니다.
 - 자세한 절차, 핫픽스, 사용자 업데이트는 [릴리스](release.md)를 참고합니다.
 
 ## 커밋
