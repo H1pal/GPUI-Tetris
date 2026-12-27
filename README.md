@@ -229,8 +229,8 @@ spctl -a -vv dist/Tetris.app   # accepted 확인
 ```bash
 git switch main
 git pull
-git tag v0.1.2
-git push origin v0.1.2
+git tag v0.1.3
+git push origin v0.1.3
 ```
 
 태그 버전과 `Cargo.toml`의 패키지 버전은 일치해야 합니다. 다르면 릴리스 워크플로가
