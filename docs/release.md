@@ -29,7 +29,7 @@ macOS 앱 번들 생성, 서명·공증, GitHub Release 절차입니다. 릴리�
 | --- | --- |
 | `main` | 배포 기준입니다. 서버는 push 시 자동 배포됩니다. |
 | `develop` | 기능·버그·문서 작업의 통합 브랜치이자 PR 대상입니다. |
-| `release/v<버전>` | 선택 사항입니다. 버전 bump, 릴리스 노트, QA를 위한 단명 브랜치입니다. |
+| `release/v<버전>` | 선택 사항입니다. 버전 bump, 릴리스 노트, QA를 위한 단명 브랜치입니다. 예시는 `release/v0.1.1`입니다. |
 | `hotfix/#<이슈번호>-<요약>` | 운영 긴급 수정입니다. `main`에서 시작합니다. |
 | `v<버전>` 태그 | 실제 앱 배포 단위입니다. 한 번 push하면 변경하지 않습니다. |
 
@@ -44,52 +44,21 @@ macOS 앱 번들 생성, 서명·공증, GitHub Release 절차입니다. 릴리�
 | CI/CD 복잡도 | 어떤 브랜치 push가 서버 배포를 트리거하는지 규칙이 늘어납니다. |
 | 재현성 저하 | 배포 버전을 태그가 아니라 브랜치 이력으로 추적해야 합니다. |
 
-### 릴리스 준비 브랜치를 만드는 경우
+## 릴리스 유형과 절차
 
-- 여러 기능을 묶어 릴리스 후보를 만들고 QA가 필요할 때
-- 버전 bump와 릴리스 노트를 별도 PR로 검토해야 할 때
-- 릴리스 직전 동결(freeze) 기간이 필요할 때
-
-### 만들지 않아도 되는 경우
-
-- `main`이 항상 배포 가능한 상태이고 변경이 작을 때
-- 버전 bump PR과 `develop → main` PR만으로 충분할 때
-
-기본은 **릴리스 브랜치 없이 진행**하고, 필요할 때만 `release/v<버전>`을 만듭니다.
-
-### 기본 릴리스 절차: 릴리스 브랜치 없이
-
-1. `develop`에서 버전 bump와 릴리스 노트를 준비하고 PR을 엽니다.
-2. PR이 `develop`에 병합되면 `develop → main` 릴리스 PR을 엽니다.
-3. `main` 병합 후 태그를 push합니다.
-
-```bash
-git switch develop
-git pull --ff-only
-git switch -c 'chore/#123-release-v0.1.1'
-
-# Cargo.toml version을 0.1.1로 수정하고 릴리스 노트를 정리합니다.
-cargo fmt --all -- --check
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
-
-git push -u origin HEAD
-gh pr create --base develop --title '[Chore] v0.1.1 릴리스 준비 (#123)'
-
-# 버전 bump PR이 develop에 병합된 뒤 develop → main 릴리스 PR을 엽니다.
-gh pr create --base main --head develop --title '[Chore] v0.1.1 릴리스 (#124)'
-
-# develop → main PR을 병합한 뒤 main에서 태그를 만듭니다.
-git switch main
-git pull --ff-only
-git tag v0.1.1
-git push origin v0.1.1
-```
-
-### 릴리스 준비 브랜치를 사용하는 절차
-
-릴리스 브랜치는 `develop`에서 시작해 `main`으로 PR합니다. 릴리스 준비 변경만 담고,
+릴리스 작업은 이슈·PR 유형 `[Release]`와 `release/v<버전>` 브랜치를 사용합니다.
+브랜치 이름 예시는 `release/v0.1.1`입니다. 버전 bump, 릴리스 노트, QA만 담고
 기능 개발이나 무관한 수정은 넣지 않습니다.
+
+- 릴리스 이슈 제목: `[Release] v0.1.1 릴리스`
+- 릴리스 PR 제목: `[Release] v0.1.1 릴리스 (#123)`
+- 브랜치: `release/v0.1.1` (`develop`에서 시작, `main`으로 PR)
+
+1. `[Release]` 이슈를 만들고 `develop`에서 `release/v<버전>` 브랜치를 만듭니다.
+2. 버전 bump, 릴리스 노트, 체크리스트를 갱신하고 로컬 검증을 실행합니다.
+3. PR을 열어 리뷰와 CI를 거친 뒤 `main`에 병합합니다.
+4. `main`에서 `v<버전>` 태그를 push해 앱 릴리스를 실행합니다.
+5. `main`의 변경을 `develop`에 `[Release]` PR로 동기화하고 릴리스 브랜치를 삭제합니다.
 
 ```bash
 git switch develop
@@ -103,7 +72,7 @@ cargo test --workspace
 
 git push -u origin release/v0.1.1
 gh pr create --base main --head release/v0.1.1 \
-  --title '[Chore] v0.1.1 릴리스 준비 (#123)'
+  --title '[Release] v0.1.1 릴리스 (#123)'
 
 # PR 병합 후 태그를 만들고 릴리스 브랜치를 삭제합니다.
 git switch main
@@ -115,7 +84,7 @@ git branch -D release/v0.1.1
 git push origin --delete release/v0.1.1
 ```
 
-릴리스 후에는 `main`의 변경을 `develop`에 PR로 반영해 버전과 릴리스 노트를 동기화합니다.
+릴리스 후에는 `main`의 변경을 `develop`에 `[Release]` PR로 반영해 버전과 릴리스 노트를 동기화합니다.
 릴리스 브랜치 push는 서버 배포나 앱 릴리스 트리거가 아닙니다.
 
 ### 핫픽스
