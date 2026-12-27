@@ -187,6 +187,8 @@ pub struct Settings {
     pub replay_autosave: bool,
     pub theme: Theme,
     pub server_url: String,
+    /// Release version the user asked to stop being notified about.
+    pub skipped_update_version: String,
 }
 
 impl Default for Settings {
@@ -200,6 +202,7 @@ impl Default for Settings {
             replay_autosave: true,
             theme: Theme::Dark,
             server_url: resolve_server_url(None),
+            skipped_update_version: String::new(),
         }
     }
 }
@@ -232,6 +235,7 @@ impl Settings {
         if self.server_url.is_empty() {
             self.server_url = DEFAULT_SERVER_URL.to_string();
         }
+        self.skipped_update_version = self.skipped_update_version.trim().to_string();
     }
 
     /// Human-readable server label for the UI. Surfaces a hint instead of a
@@ -327,5 +331,18 @@ mod tests {
         };
         settings.sanitize();
         assert_eq!(settings.server_url, DEFAULT_SERVER_URL);
+    }
+
+    #[test]
+    fn skipped_update_version_defaults_empty_for_old_settings() {
+        let parsed: Settings =
+            serde_json::from_str(r#"{"nickname":"Old","server_url":""}"#).unwrap();
+        assert_eq!(parsed.skipped_update_version, "");
+        let mut settings = Settings {
+            skipped_update_version: "  0.2.0  ".to_string(),
+            ..Default::default()
+        };
+        settings.sanitize();
+        assert_eq!(settings.skipped_update_version, "0.2.0");
     }
 }

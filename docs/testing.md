@@ -6,7 +6,7 @@
 
 | 범위 | 위치 | 대상 |
 | --- | --- | --- |
-| 클라이언트 단위 테스트 | `src/*.rs`의 `#[cfg(test)] mod tests` | 게임 규칙, 세션/리플레이, 설정, 저장소, API URL 처리 |
+| 클라이언트 단위 테스트 | `src/*.rs`의 `#[cfg(test)] mod tests` | 게임 규칙, 세션/리플레이, 설정, 저장소, API URL 처리, 업데이트 확인(버전 비교·릴리스 파싱·건너뛰기) |
 | 클라이언트 통합 테스트 | `tests/dotenv_parsing.rs` | `build_support/dotenv.rs`의 `.env` 파서·우선순위 |
 | 서버 단위 테스트 | `server/src/*.rs`의 `#[cfg(test)] mod tests` | 라우트 검증, DB 쿼리, 점수 제출 규칙 |
 
@@ -64,6 +64,7 @@ PR을 올린 뒤 `gh pr checks <번호> --watch`로 CI 결과를 확인합니다
 | 순위표 | 상위 기록과 내 순위가 표시됨 |
 | 서버 URL 미설정 | 서버 URL이 빈 빌드에서 `not configured` 표시, 요청 시 안내 메시지 |
 | 설정 | 닉네임·서버 URL·키 바인딩 변경과 저장, Reset Defaults 동작 |
+| 업데이트 알림 | 최신 릴리스가 현재 버전보다 높을 때 메뉴 배너 표시, `Open Releases`·`Skip This Version` 동작, 설정 `Updates` 행 수동 확인·상태 표시 |
 | 데이터 격리 | `TETRIS_DATA_DIR`을 지정하면 별도 설정·기록 사용 |
 | 앱 번들 | `dist/Tetris.app` 실행, Dock/메뉴 종료 동작 |
 | 서명 | `codesign --verify --strict --verbose=2 dist/Tetris.app` 통과 |
