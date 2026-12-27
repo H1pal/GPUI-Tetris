@@ -299,7 +299,20 @@ base64 -i DeveloperID.p12 | pbcopy
 
 ## 사용자 업데이트
 
-현재 앱에는 자동 업데이트 기능이 없습니다. 새 버전은 GitHub Releases에서 직접 내려받아 교체합니다.
+현재 앱에는 자동 다운로드·설치 기능이 없습니다. 새 버전은 GitHub Releases에서 직접 내려받아 교체합니다.
+
+### 새 버전 알림
+
+앱은 시작 직후 백그라운드에서 GitHub Releases API(`/releases/latest`)로 최신 버전을 확인합니다.
+
+- 최신 태그가 현재 버전(`Cargo.toml`의 `version`)보다 높으면 메뉴 화면에 `New version vX.Y.Z is available` 배너를 표시합니다.
+- 배너의 `Open Releases`는 릴리스 페이지를 기본 브라우저로 엽니다. `Skip This Version`은 해당 버전을 `settings.json`의 `skipped_update_version`에 저장해 다시 알리지 않습니다.
+- 더 새로운 버전이 나오면 건너뛴 버전이어도 다시 알립니다. 설정 화면의 `Reset Defaults`로도 건너뛰기 기록을 지울 수 있습니다.
+- 설정 화면의 `Updates` 행에서 현재 확인 상태를 보고 클릭해 수동으로 다시 확인할 수 있습니다.
+- 네트워크 오류·API 제한은 조용히 무시하며 앱 시작이나 게임을 막지 않습니다. draft·prerelease 응답은 알림 대상에서 제외합니다.
+- 알림은 릴리스 페이지를 여는 것까지만 합니다. 다운로드·앱 교체는 아래 수동 절차로 진행합니다.
+
+### 수동 업데이트 절차
 
 1. 실행 중인 앱을 종료합니다.
 2. GitHub Releases(https://github.com/H1pal/GPUI-Tetris/releases)에서 최신 `Tetris-<버전>.zip`을 다운로드합니다.
@@ -316,8 +329,8 @@ Finder에서 Tetris.app 우클릭 → 열기
 xattr -dr com.apple.quarantine /Applications/Tetris.app
 ```
 
-자동 업데이트가 필요해지면 Sparkle 연동 또는 GitHub Releases 최신 버전 확인 기능을 별도 이슈로 추가합니다.
-현재는 수동 교체 방식을 유지합니다.
+Sparkle 같은 자동 업데이트 설치기는 Developer ID 서명·공증과 appcast 구성이 필요하므로, ad-hoc 서명 배포를 유지하는 동안에는 적용하지 않습니다.
+자동 설치가 필요해지면 서명·공증 체계와 함께 별도 이슈로 도입합니다.
 
 ## 문제 해결
 
