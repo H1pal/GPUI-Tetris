@@ -68,10 +68,13 @@ PR을 올린 뒤 `gh pr checks <번호> --watch`로 CI 결과를 확인합니다
 | 데이터 격리 | `TETRIS_DATA_DIR`을 지정하면 별도 설정·기록 사용 |
 | 앱 번들 | `dist/Tetris.app` 실행, Dock/메뉴 종료 동작 |
 | 서명 | `codesign --verify --strict --verbose=2 dist/Tetris.app` 통과 |
+| curl 설치 | `install.sh --version <버전> --dir <임시경로>`로 설치·재설치, 번들 버전·서명 확인 |
+| Homebrew cask | `brew fetch --cask gpui-tetris` 체크섬 확인, `brew install --cask gpui-tetris` 설치·caveats 표시 |
 
 ## 관련 문서
 
 - [개발 환경](development.md)
+- [설치](installation.md)
 - [설정과 환경변수](configuration.md)
 - [릴리스](release.md)
 - [GitHub 작업 규칙](git-workflow.md)
