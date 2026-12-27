@@ -265,6 +265,43 @@ base64 -i DeveloperID.p12 | pbcopy
 | 공증(Developer ID) | `spctl -a -vv dist/Tetris.app` — `accepted` |
 | 주입된 서버 URL | `strings dist/Tetris.app/Contents/MacOS/Tetris \| rg gpui-test` |
 | 앱 실행 | 다운로드한 앱 실행, 순위표·점수 업로드 확인 |
+| curl 스크립트 | `curl -fsSL https://raw.githubusercontent.com/H1pal/GPUI-Tetris/main/install.sh \| sh -s -- --version 0.1.1 --dir "$(mktemp -d)"` |
+| Homebrew cask | `brew audit --cask H1pal/tetris/gpui-tetris`, `brew fetch --cask H1pal/tetris/gpui-tetris` |
+
+### Homebrew tap 갱신
+
+릴리스 자산 `Tetris-<버전>.zip`이 생성된 뒤 별도 저장소
+[H1pal/homebrew-tetris](https://github.com/H1pal/homebrew-tetris)의
+`Casks/gpui-tetris.rb`를 갱신합니다.
+
+1. 릴리스 zip의 SHA-256을 계산합니다.
+
+   ```bash
+   gh release download v0.1.1 -p 'Tetris-0.1.1.zip' -D /tmp
+   shasum -a 256 /tmp/Tetris-0.1.1.zip
+   rm /tmp/Tetris-0.1.1.zip
+   ```
+
+2. tap 저장소의 `Casks/gpui-tetris.rb`에서 `version`과 `sha256`을 새 값으로 바꿉니다.
+
+   ```ruby
+   version "0.1.1"
+   sha256 "<위에서 계산한 64자리 SHA-256>"
+   ```
+
+3. 커밋·push 후 검증합니다.
+
+   ```bash
+   brew update
+   brew trust h1pal/tetris
+   brew audit --cask H1pal/tetris/gpui-tetris
+   brew fetch --cask H1pal/tetris/gpui-tetris
+   brew upgrade --cask gpui-tetris
+   ```
+
+- cask의 다운로드 URL은 `v<version>/Tetris-<version>.zip` 패턴이므로 릴리스 자산 이름 규칙을 바꾸면 cask도 함께 수정합니다.
+- 릴리스 워크플로는 다른 저장소에 쓰기 권한이 없어 tap 갱신은 수동으로 진행합니다. 자동화가 필요하면 별도 이슈에서 `TAP_GITHUB_TOKEN` 시크릿과 워크플로 단계를 설계합니다.
+- 자세한 설치·업그레이드·문제 해결은 [설치](installation.md)를 참고합니다.
 
 ## 사용자 업데이트
 
@@ -314,6 +351,7 @@ Sparkle 같은 자동 업데이트 설치기는 Developer ID 서명·공증과 a
 ## 관련 문서
 
 - [개발 환경](development.md)
+- [설치](installation.md)
 - [설정과 환경변수](configuration.md)
 - [서버 운영](operations.md)
 - [테스트](testing.md)
