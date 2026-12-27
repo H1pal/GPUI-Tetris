@@ -1,0 +1,65 @@
+name: 릴리스
+description: 새 버전 릴리스 준비와 배포를 진행합니다.
+title: "[Release] "
+labels: ["type: release"]
+assignees: []
+
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ## 릴리스 가이드
+        버전 bump, 릴리스 노트, 배포 확인 항목을 적어주세요.
+        절차는 `docs/release.md`를 따릅니다.
+
+  - type: input
+    id: version
+    attributes:
+      label: 릴리스 버전
+      description: v 접두사를 제외한 SemVer입니다. `Cargo.toml` 버전과 같아야 합니다.
+      placeholder: "예: 0.1.1"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: target
+    attributes:
+      label: 배포 대상
+      options:
+        - App
+        - Server
+        - App + Server
+    validations:
+      required: true
+
+  - type: textarea
+    id: changes
+    attributes:
+      label: 릴리스 변경 사항
+      description: 이번 릴리스에 포함되는 주요 변경을 정리해주세요.
+      placeholder: |
+        - 새 기능
+        - 버그 수정
+    validations:
+      required: true
+
+  - type: textarea
+    id: checklist
+    attributes:
+      label: 릴리스 체크리스트
+      value: |
+        - [ ] `[Release]` 이슈와 `release/v<버전>` 브랜치 생성
+        - [ ] 버전 bump와 `Cargo.toml`·`Cargo.lock` 일치
+        - [ ] `cargo fmt`, `cargo clippy`, `cargo test` 통과
+        - [ ] `release/v<버전>` → `main` PR 병합 및 태그 push
+        - [ ] GitHub Release 자산·번들 버전·서명 확인
+        - [ ] 릴리스 노트에 설치 절차와 Gatekeeper 안내 포함
+        - [ ] `main`을 `develop`에 동기화
+    validations:
+      required: false
+
+  - type: textarea
+    id: additional
+    attributes:
+      label: 추가 정보
+      description: 관련 이슈나 PR, 특이사항이 있나요?

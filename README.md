@@ -7,6 +7,7 @@ GPUI 기반 데스크톱 테트리스 클라이언트와 온라인 순위표 서
 | 문서 | 내용 |
 | --- | --- |
 | [개발 환경](docs/development.md) | 요구 사항, 로컬 실행, 디버깅, 데이터 디렉터리 |
+| [설치](docs/installation.md) | Homebrew tap·curl 설치 스크립트·수동 zip, 업그레이드, 문제 해결 |
 | [설정과 환경변수](docs/configuration.md) | 서버 URL 우선순위, `.env` 문법, 서버·CI 설정 |
 | [테스트](docs/testing.md) | 테스트 구조, 실행 명령, 수동 QA 체크리스트 |
 | [릴리스](docs/release.md) | 릴리스 브랜치 정책, macOS 번들·서명·공증, 사용자 업데이트 |
@@ -16,6 +17,36 @@ GPUI 기반 데스크톱 테트리스 클라이언트와 온라인 순위표 서
 | [에이전트 지침](AGENTS.md) | 작업 순서와 완료 기준 |
 
 반복 절차는 `.opencode/skills/`에 있습니다: `issue-pr-flow`, `rust-verify`, `macos-release`, `server-deploy`.
+
+## 설치 (macOS)
+
+macOS 11(Big Sur) 이상에서 동작하는 universal 앱입니다.
+
+### Homebrew
+
+```bash
+brew tap H1pal/tetris
+brew trust H1pal/tetris   # Homebrew 7 이상에서 필요
+brew install --cask gpui-tetris
+```
+
+업그레이드: `brew update && brew upgrade --cask gpui-tetris`
+
+### curl 설치 스크립트
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/H1pal/GPUI-Tetris/main/install.sh | sh
+```
+
+특정 버전·설치 경로 지정:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/H1pal/GPUI-Tetris/main/install.sh \
+  | sh -s -- --version 0.1.3 --dir "$HOME/Applications" --open
+```
+
+두 방법 모두 `/Applications/Tetris.app`에 설치하며 `~/Library/Application Support/gpui-tetris/`의 설정·기록은 유지합니다.
+Gatekeeper 안내, 옵션, 삭제, 문제 해결은 [설치](docs/installation.md)를 참고합니다.
 
 ## 기능
 
@@ -198,8 +229,8 @@ spctl -a -vv dist/Tetris.app   # accepted 확인
 ```bash
 git switch main
 git pull
-git tag v0.1.2
-git push origin v0.1.2
+git tag v0.1.3
+git push origin v0.1.3
 ```
 
 태그 버전과 `Cargo.toml`의 패키지 버전은 일치해야 합니다. 다르면 릴리스 워크플로가
