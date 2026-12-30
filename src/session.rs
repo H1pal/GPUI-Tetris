@@ -194,9 +194,8 @@ impl ReplaySession {
         }
         self.accumulator += dt.clamp(0.0, 0.1) * self.speed;
         let mut changed = false;
-        while self.accumulator >= FIXED_DT && !self.finished {
-            self.accumulator -= FIXED_DT;
-
+        // Inputs on the final tick are replayed without advancing the simulation.
+        while self.accumulator >= FIXED_DT || self.tick >= self.total_ticks {
             while self.event_index < self.events.len()
                 && self.events[self.event_index].tick <= self.tick
             {
@@ -204,22 +203,22 @@ impl ReplaySession {
                 apply_to_game(&mut self.game, &mut self.soft_drop_held, action);
                 self.event_index += 1;
                 if self.game.game_over {
-                    self.finished = true;
                     break;
                 }
             }
 
-            if self.finished || self.tick >= self.total_ticks {
+            if self.game.game_over || self.tick >= self.total_ticks {
                 self.finished = true;
-                changed = true;
-                break;
+                return true;
             }
 
+            self.accumulator -= FIXED_DT;
             self.game.tick(FIXED_DT, self.soft_drop_held);
             self.tick += 1;
             changed = true;
-            if self.game.game_over || self.tick >= self.total_ticks {
+            if self.game.game_over {
                 self.finished = true;
+                break;
             }
         }
         changed
@@ -328,6 +327,30 @@ mod tests {
             }
             live.game.board
         });
+    }
+
+    #[test]
+    fn replay_applies_inputs_that_end_the_game_on_the_final_tick() {
+        let mut live = GameSession::new(777, GameConfig::default());
+        assert!(live.advance(FIXED_DT));
+        for _ in 0..crate::game::BOARD_HEIGHT {
+            if live.is_finished() {
+                break;
+            }
+            assert!(live.apply_action(InputAction::HardDrop));
+        }
+        assert!(live.is_finished());
+        let final_board = live.game.board;
+        let run = live.into_run("p", "n", true);
+        assert_eq!(run.total_ticks, 1);
+
+        let mut replay = ReplaySession::new(&run);
+        assert!(replay.advance(FIXED_DT));
+        assert!(replay.finished);
+        assert_eq!(replay.tick, run.total_ticks);
+        assert_eq!(replay.game.score, run.score);
+        assert_eq!(replay.game.board, final_board);
+        assert!(replay.game.game_over);
     }
 
     #[test]
